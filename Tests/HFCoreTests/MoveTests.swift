@@ -258,6 +258,55 @@ final class MoveTests: XCTestCase {
         XCTAssertTrue(error.description.contains("still shows tidewater/harbor-lights"))
     }
 
+    func testADeleteIsSingledOutAmongTheRepositoriesTheFolderNames() async throws {
+        let world = World()
+        for name in ["sandpiper-mini-8bit", "harbor-lights-8bit"] { world.hub.seed("tidewater/\(name)", files: ["config.json": World.config]) }
+        let folder = world.scratch.folder("quantised")
+        world.scratch.write("quantised/README.md", "# sandpiper-mini, quantised\n\n| Build | On the hub |\n|---|---|\n| Eight-bit | `tidewater/sandpiper-mini-8bit` |\n| Four-bit | not yet |\n\nFrom https://huggingface.co/openshore/Gull_Small.\n")
+        let ask = "Remove the 8-bit one on the hub and upload the 4-bit, private."
+
+        let loose = await refusal(try await world.run.perform(HFRequest(action: .delete, repo: "tidewater/sandpiper-mini-8bit", ask: ask, moment: .craft)))
+        XCTAssertEqual(loose.kind, .call, "with no folder, `8bit` is a part of two of tidewater's names")
+        let notTheFolders = await refusal(try await world.run.perform(HFRequest(action: .delete, repo: "tidewater/harbor-lights-8bit", directory: folder.path, ask: ask, moment: .craft)))
+        XCTAssertEqual(notTheFolders.kind, .call, "a repository the folder does not name is singled out among all of tidewater's")
+        XCTAssertTrue(notTheFolders.description.contains("no other repository of tidewater shares"), notTheFolders.description)
+        XCTAssertFalse(world.hub.typed.contains("repos delete"))
+
+        let outcome = try await world.run.perform(HFRequest(action: .delete, repo: "tidewater/sandpiper-mini-8bit", directory: folder.path, ask: ask, moment: .craft))
+        XCTAssertNil(world.hub.repo("tidewater/sandpiper-mini-8bit"))
+        for kept in ["tidewater/harbor-lights-8bit", "tidewater/sandpiper-mini", "tidewater/harbor-lights"] { XCTAssertNotNil(world.hub.repo(kept), kept) }
+        XCTAssertEqual(outcome.made, [HFMade(kind: .repo, name: "tidewater/sandpiper-mini-8bit", state: .removed)])
+        XCTAssertTrue(outcome.notes.contains { $0.contains("among the repositories of tidewater this folder names (only it)") }, "\(outcome.notes)")
+    }
+
+    func testADeleteTheFolderLeavesOpenIsStillAskedAbout() async throws {
+        let world = World()
+        for name in ["sandpiper-mini-8bit", "harbor-lights-8bit"] { world.hub.seed("tidewater/\(name)", files: ["config.json": World.config]) }
+        let both = world.scratch.folder("builds")
+        world.scratch.write("builds/README.md", "# Builds\n\n- `tidewater/sandpiper-mini-8bit`\n- `tidewater/harbor-lights-8bit`\n")
+        let open = await refusal(try await world.run.perform(HFRequest(action: .delete, repo: "tidewater/sandpiper-mini-8bit", directory: both.path, ask: "delete the 8-bit one", moment: .craft)))
+        XCTAssertEqual(open.kind, .call, "two of the folder's repositories end in -8bit")
+        XCTAssertTrue(open.description.contains("that this folder names shares (harbor-lights-8bit)"), open.description)
+
+        let none = world.scratch.folder("notes")
+        world.scratch.write("notes/README.md", "# Notes\n\nNothing published from here.\n")
+        let plain = await refusal(try await world.run.perform(HFRequest(action: .delete, repo: "tidewater/sandpiper-mini-8bit", directory: none.path, ask: "delete the 8-bit one", moment: .craft)))
+        XCTAssertEqual(plain.kind, .call, "a folder that names no repository of the owner narrows nothing")
+        XCTAssertTrue(plain.description.contains("no other repository of tidewater shares"), plain.description)
+        XCTAssertNotNil(world.hub.repo("tidewater/sandpiper-mini-8bit"))
+        XCTAssertNotNil(world.hub.repo("tidewater/harbor-lights-8bit"))
+    }
+
+    func testWhereTheFolderWentBeforeNamesItsRepository() async throws {
+        let world = World()
+        world.hub.seed("tidewater/reef-8bit", files: ["config.json": World.config])
+        let folder = modelFolder(world.scratch, "kelp-8bit")
+        _ = try await world.run.perform(HFRequest(action: .upload, repo: "tidewater/kelp-8bit", path: folder.path, moment: .craft))
+        _ = try await world.run.perform(HFRequest(action: .delete, repo: "tidewater/kelp-8bit", directory: folder.path, ask: "Delete the 8-bit one.", moment: .craft))
+        XCTAssertNil(world.hub.repo("tidewater/kelp-8bit"))
+        XCTAssertNotNil(world.hub.repo("tidewater/reef-8bit"))
+    }
+
     func testADeleteByAPartOfTheNameNoSiblingShares() async throws {
         let world = World()
         world.hub.seed("tidewater/sandpiper-large", private: true, files: ["config.json": World.config])

@@ -16,7 +16,7 @@ HF_BUILD=1 swift test --filter HFBuildTests             # installed with Granite
 HF_LIVE=1 swift test --filter HFLiveTests               # the real hub under your login: it writes (gated, never run by the suite)
 ```
 
-123 tests: 105 in `HFCoreTests`, 18 in `HFAgentTests`, of which 8 are gated and skipped by a plain `swift test`.
+127 tests: 109 in `HFCoreTests`, 18 in `HFAgentTests`, of which 8 are gated and skipped by a plain `swift test`.
 
 What it pins:
 
@@ -25,10 +25,11 @@ What it pins:
   guessed; the commit read from an upload's address; versions compared; a failure read as the kind of refusal it is;
   a full private storage known by its sentence; a repository from a name, a link or a git address; the snippet as
   fixed text that reads its request from standard input.
-- **Local files** (7): `._*` and `.DS_Store` left out at any depth and reported, though Foundation's own listing
+- **Local files** (8): `._*` and `.DS_Store` left out at any depth and reported, though Foundation's own listing
   hides them; `.git` and the CLI's `.cache/huggingface` never part of a folder; patterns as the CLI's `--include`
   reads them; a single file as a walk of one; SHA-256 and the git blob id as git and `shasum` give them; a hub file
-  matched by the hash the hub states; a folder's own link from its git remote, then its card.
+  matched by the hash the hub states; a folder's own link from its git remote, then its card; the repositories a
+  folder names, by its link or by its card writing `owner/name`, never inside a longer name.
 - **Routing** (14): the four places in order (the call, the folder's link, the kept routes, where the other
   repositories are); a link to someone else's repository never a route; this folder's route before the others; two
   owners listed, never chosen; one kept route and nothing asked; the routes kept in one file and following a
@@ -52,12 +53,14 @@ What it pins:
   size; a large folder by the resumable upload, and an old client refused before anything is made; one file, or only
   the files asked; nothing kept without a support folder, and the answer saying so; a long answer with the files
   that need attention first; a card alone on the commit just read, and refused when another commit landed first.
-- **Moving** (15): a download refused for a branch with the commit it is at, landing in `.partial` and renamed when
+- **Moving** (18): a download refused for a branch with the commit it is at, landing in `.partial` and renamed when
   whole, kept when not, never writing over a folder; a mirror under the name its siblings would give it, refused for
   remote code, pickle weights or no license before anything is fetched, never writing over a repository, a hash that
   differs after the copy a refusal, a source that did not arrive whole creating nothing; a visibility change read
   back from outside, and one the hub did not apply refused; a rename and a delete only on the person's words, a
-  delete the hub did not apply refused, and a delete by a part of the name no sibling shares.
+  delete the hub did not apply refused, and a delete by a part of the name no sibling shares; a delete singled out
+  among the repositories the folder names (its card, where it went before), never one it does not name, and asked
+  about when two of those share the part.
 - **The process** (7): the tools found on the PATH, never at a written place; the Python the CLI itself runs under;
   the environment reaching the tool as it is, the login untouched; the exit status and both streams; a snippet's
   request on standard input, nothing waiting for a person; a command ended at its time limit; a tool that cannot be

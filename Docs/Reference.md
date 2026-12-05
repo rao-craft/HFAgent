@@ -106,10 +106,12 @@ with no ask is refused.
 |---|---|---|
 | `visibility` | `public` or `private`, the one the call asks for | changes it, then reads it back, and asks the hub without a login whether the repository can be read |
 | `rename` | renaming, moving or transferring | moves the repository to `to`, reads the new name back, and follows it in the kept routes |
-| `delete` | deleting or removing, and the repository: `owner/name`, its name, or a part of its name no sibling shares | deletes it, reads back that it is gone, and forgets its routes |
+| `delete` | deleting or removing, and the repository: `owner/name`, its name, or a part of its name no sibling shares. When the host's folder names the repository (its link, its card writing `owner/name`, a kept route of the folder), the siblings are the owner's repositories the folder names | deletes it, reads back that it is gone, and forgets its routes; when the folder's repositories decided it, the answer says so |
 
 All three need the call to name the repository itself (`repo`, or `owner` and `name`): the folder's link and the
-kept routes never choose what is deleted.
+kept routes never choose what is deleted. They narrow what the person's words can mean: "the 8-bit one", said in a
+folder whose card names `tidewater/kelp-8bit`, names it even when another of the owner's repositories ends in
+`-8bit`, and never names a repository the folder does not.
 
 An upload asks the same of a repository that was on the hub before the call, when it would write over files there
 with other bytes. It goes on when the repository is the folder's own (its git remote, its card, where the folder went

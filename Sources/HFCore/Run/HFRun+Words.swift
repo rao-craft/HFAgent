@@ -76,12 +76,17 @@ extension HFRun {
         return outcome
     }
 
-    /// The repository removed, on the person's own words: the word for it, and the repository named.
+    /// The repository removed, on the person's own words: the word for it, and the repository named. When the folder
+    /// names the repository, the words single it out among the owner's repositories the folder names; otherwise among
+    /// all of the owner's.
     func delete(_ request: HFRequest) async throws -> HFOutcome {
         let account = try await hub.whoami()
         let repo = try await worded(request, account, for: .delete)
         let siblings = try await hub.list(type: repo.type, author: repo.owner, limit: 200, sizes: false).map(\.name)
-        if let refusal = PersonWords.refusal(for: .delete, repo: repo, ask: request.ask, siblings: siblings) { throw refusal }
+        let named = folderNames(request.folder, owner: repo.owner, among: siblings)
+        let narrowed = named.contains { $0.lowercased() == repo.name.lowercased() }
+        if let refusal = PersonWords.refusal(for: .delete, repo: repo, ask: request.ask, siblings: narrowed ? named : siblings, folder: narrowed) { throw refusal }
+        let wide = narrowed ? PersonWords.refusal(for: .delete, repo: repo, ask: request.ask, siblings: siblings) : nil
         guard let before = try await hub.info(repo) else {
             throw HFError.call("\(repo.id) is not on the hub as a \(repo.type.rawValue): there is nothing to delete. `list` shows what \(repo.owner) holds.")
         }
@@ -96,9 +101,28 @@ extension HFRun {
         outcome.type = repo.type
         outcome.exists = false
         outcome.notes = ["\(repo.id) is deleted, and the hub no longer shows it: it held \(before.files.count) files (\(Sizes.said(before.bytes))), \(before.visibility.rawValue), at commit \(before.commit). It cannot be brought back."]
+        if wide != nil {
+            let others = named.filter { $0.lowercased() != repo.name.lowercased() }
+            outcome.notes.append("The person's words single \(repo.id) out among the repositories of \(repo.owner) this folder names"
+                                 + (others.isEmpty ? " (only it)" : " (it, " + others.joined(separator: ", ") + ")")
+                                 + ", though not among all of \(repo.owner)'s: what this folder is about decided which one they meant.")
+        }
         outcome.made = [HFMade(kind: .repo, name: repo.id, state: .removed)]
         outcome.expected = [HFExpected(kind: .repo, name: repo.id)]
         try finish(&outcome, keep: nil, also: try routes.forget(repo))
         return outcome
+    }
+
+    /// The owner's repositories, out of `names`, that the folder names: its link or its card (`FolderLink.names`), and
+    /// where it was published before (a kept route of this folder).
+    func folderNames(_ folder: URL?, owner: String, among names: [String]) -> [String] {
+        guard let folder else { return [] }
+        var found = FolderLink.names(folder, owner: owner, among: names)
+        for route in routes.read() where route.folder == folder.path && route.owner.lowercased() == owner.lowercased() {
+            guard let name = names.first(where: { $0.lowercased() == route.id.name.lowercased() }),
+                  !found.contains(where: { $0.lowercased() == name.lowercased() }) else { continue }
+            found.append(name)
+        }
+        return found
     }
 }

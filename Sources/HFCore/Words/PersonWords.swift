@@ -14,8 +14,10 @@ public enum PersonWords {
         name.lowercased().split { !($0.isLetter || $0.isNumber) }.map(String.init)
     }
 
-    /// Nil when the person's words ask for it; otherwise the refusal.
-    public static func refusal(for action: HFAction, repo: RepoID, visibility: HFVisibility? = nil, ask: String?, siblings: [String] = []) -> HFError? {
+    /// Nil when the person's words ask for it; otherwise the refusal. A delete's words must single the repository out
+    /// among `siblings`: the owner's repositories, or, with `folder`, the ones the host's folder names.
+    public static func refusal(for action: HFAction, repo: RepoID, visibility: HFVisibility? = nil, ask: String?, siblings: [String] = [],
+                               folder: Bool = false) -> HFError? {
         guard let ask, !ask.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
             return .call("`\(action.rawValue)` runs only when the person's own message asks for it, and the host passed no message with this call. Ask the person to say it in their own words (\(wanted(action, repo, visibility))), then call again.")
         }
@@ -34,7 +36,10 @@ public enum PersonWords {
                 return .call("Deleting \(repo.id) runs only on the person's own word, and their message does not say delete or remove. Ask the person; when their message says it and names the repository, call again.")
             }
             if named(repo, in: ask, said: said, siblings: siblings) { return nil }
-            return .call("The person's message says delete, and does not name \(repo.id): not its full name, nor a part of its name that no other repository of \(repo.owner) shares. Ask the person which repository; when their message names it, call again.")
+            let others = siblings.filter { $0.lowercased() != repo.name.lowercased() }
+            let among = folder ? "no other repository of \(repo.owner) that this folder names shares" + (others.isEmpty ? "" : " (" + others.joined(separator: ", ") + ")")
+                : "no other repository of \(repo.owner) shares"
+            return .call("The person's message says delete, and does not name \(repo.id): not its full name, nor a part of its name that \(among). Ask the person which repository; when their message names it, call again.")
         default:
             return nil
         }

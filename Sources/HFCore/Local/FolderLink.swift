@@ -30,4 +30,23 @@ public struct FolderLink: Sendable, Equatable {
         }
         return found
     }
+
+    /// Which of `owner`'s repositories, out of `names`, the folder names: its own link (`read`), or its card writing
+    /// `owner/name`, bare or in a hub link. A card names its base model and its siblings too, so this is what the
+    /// folder is about, not where it goes: it narrows what a person's loose words can mean ("the 8-bit one"), and
+    /// never chooses a repository by itself.
+    public static func names(_ folder: URL, owner: String, among names: [String]) -> [String] {
+        func lower(_ text: String) -> String { text.lowercased() }
+        var found: [String] = []
+        func add(_ name: String) { if !found.contains(where: { lower($0) == lower(name) }) { found.append(name) } }
+        for link in read(folder) where lower(link.repo.owner) == lower(owner) {
+            if let name = names.first(where: { lower($0) == lower(link.repo.name) }) { add(name) }
+        }
+        guard let card = try? String(contentsOf: folder.appendingPathComponent("README.md"), encoding: .utf8) else { return found }
+        for name in names {
+            let written = NSRegularExpression.escapedPattern(for: "\(owner)/\(name)")
+            if card.range(of: "(?<![A-Za-z0-9._-])\(written)(?![A-Za-z0-9_-]|\\.[A-Za-z0-9])", options: [.regularExpression, .caseInsensitive]) != nil { add(name) }
+        }
+        return found
+    }
 }

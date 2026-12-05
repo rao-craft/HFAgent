@@ -15,7 +15,10 @@
 //        action is refused there, and the refusal names the plan step that would do it. Called with no phase, it does
 //        as asked.
 //  PIN:  THREE ACTIONS NEED THE PERSON'S OWN WORDS. `visibility`, `rename` and `delete` read the host's `ask`, the
-//        person's message as they wrote it: a model cannot fill it, so it cannot decide them on its own. So does an
+//        person's message as they wrote it: a model cannot fill it, so it cannot decide them on its own. A delete's
+//        words single the repository out among the owner's repositories the folder names (its link, its card, where
+//        it went before) when it names the one called, else among all of the owner's: the folder narrows what loose
+//        words mean ("the 8-bit one") and never chooses. So does an
 //        upload that would write over files of a repository that was there before the call, unless the repository is
 //        the folder's own (its git remote, its card, where the folder went before): a name found taken is not taken
 //        by an upload, as `create` and `mirror` would not take it.
@@ -120,7 +123,8 @@ public struct HFAgent: GraniteAgentPackage {
         give it, and is refused when the source runs its own code, ships pickle weights or states no license, when \
         the name is taken, or when a hash differs after the copy. \
         `visibility`, `rename` (`to`) and `delete` run only when the person's own message asks for them: the word for \
-        it, and for a delete the repository's name. Never call them to tidy up. \
+        it, and for a delete the repository's name, which a loose name ("the 8-bit one") gives when it is a part of \
+        no other repository this folder names. Never call them to tidy up. \
         Leave `owner` out unless the person named one: the call's owner, the folder's own link, the routes it keeps \
         and the namespace the person's other repositories use are asked in that order, and when two owners are left \
         the call is refused with both listed. Ask the person then; never guess. \

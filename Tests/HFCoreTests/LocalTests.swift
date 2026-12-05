@@ -84,4 +84,17 @@ final class LocalTests: XCTestCase {
         scratch.write("github/.git/config", "[remote \"origin\"]\n\turl = git@github.com:tidewater/sandpiper-mini.git\n")
         XCTAssertEqual(FolderLink.read(scratch.url("github")), [], "a remote elsewhere is no link to the hub")
     }
+
+    func testTheRepositoriesAFolderNamesAreItsLinkAndWhatItsCardWrites() {
+        let scratch = Scratch()
+        let names = ["sandpiper-mini", "sandpiper-mini-8bit", "harbor-lights", "reef", "kelp"]
+        scratch.write("quantised/README.md", "# sandpiper-mini, quantised\n\nThe eight-bit build is `tidewater/sandpiper-mini-8bit`; see https://huggingface.co/tidewater/harbor-lights. From openshore/reef.\n")
+        XCTAssertEqual(FolderLink.names(scratch.url("quantised"), owner: "tidewater", among: names), ["sandpiper-mini-8bit", "harbor-lights"],
+                       "`tidewater/sandpiper-mini` inside a longer name is not that name; another owner's is not tidewater's")
+        scratch.write("kelp/.git/config", "[remote \"origin\"]\n\turl = https://huggingface.co/tidewater/kelp\n")
+        XCTAssertEqual(FolderLink.names(scratch.url("kelp"), owner: "tidewater", among: names), ["kelp"])
+        XCTAssertEqual(FolderLink.names(scratch.url("kelp"), owner: "quill-press", among: names), [])
+        scratch.write("older/README.md", "Replaced tidewater/sandpiper-mini-8bit-old and Tidewater/Reef.\n")
+        XCTAssertEqual(FolderLink.names(scratch.url("older"), owner: "tidewater", among: names), ["reef"], "case aside, the whole name")
+    }
 }
