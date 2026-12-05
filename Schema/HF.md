@@ -53,7 +53,7 @@ and tells a call to it why.
 
 | Kind | What | Into | Never |
 | --- | --- | --- | --- |
-| `repo` | a repository on Hugging Face: created, uploaded into, mirrored, made public or private, renamed or deleted |  | writes over a repository with `create` or `mirror`, or changes visibility, renames or deletes without the person's own words |
+| `repo` | a repository on Hugging Face: created, uploaded into, mirrored, made public or private, renamed or deleted |  | writes over a repository with `create` or `mirror`; writes over files of a repository that is not the folder's own with `upload`, or changes visibility, renames or deletes, without the person's own words |
 | `file` | a file put where the call asked: a card (README.md) committed to a repository, or a file a download wrote on this Mac |  | sends `._*` or `.DS_Store`, or converts what it moves |
 | `download` | a repository's files at one commit, whole, in a folder of this Mac |  | downloads a branch: a download is pinned to a full commit id |
 

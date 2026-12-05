@@ -28,6 +28,16 @@ public enum SiblingNames {
         return HFNaming(name: name, why: "the owner's \(siblings.count) other repositories are written " + why.joined(separator: ", with "))
     }
 
+    /// A name beside `name` that none of the owner's repositories has: `name-2`, then `name-3`, written with `_` when
+    /// the name is.
+    public static func free(_ name: String, among siblings: [String]) -> String {
+        let taken = Set(siblings.map { $0.lowercased() })
+        let between = name.contains("_") && !name.contains("-") ? "_" : "-"
+        var number = 2
+        while taken.contains("\(name)\(between)\(number)".lowercased()) { number += 1 }
+        return "\(name)\(between)\(number)"
+    }
+
     /// A name the hub takes: spaces become `-`, anything else it refuses is dropped.
     static func clean(_ base: String) -> String {
         var name = base.trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: " ", with: "-")

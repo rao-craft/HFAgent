@@ -15,7 +15,10 @@
 //        action is refused there, and the refusal names the plan step that would do it. Called with no phase, it does
 //        as asked.
 //  PIN:  THREE ACTIONS NEED THE PERSON'S OWN WORDS. `visibility`, `rename` and `delete` read the host's `ask`, the
-//        person's message as they wrote it: a model cannot fill it, so it cannot decide them on its own.
+//        person's message as they wrote it: a model cannot fill it, so it cannot decide them on its own. So does an
+//        upload that would write over files of a repository that was there before the call, unless the repository is
+//        the folder's own (its git remote, its card, where the folder went before): a name found taken is not taken
+//        by an upload, as `create` and `mirror` would not take it.
 //  PIN:  CONVERSION IS NOT ITS WORK. It moves files and checks them, byte for byte. It never converts, quantizes or
 //        edits what it moves.
 
@@ -106,7 +109,10 @@ public struct HFAgent: GraniteAgentPackage {
         taken; \
         `upload` sends `path` (a file or a folder; `files` narrows it) into `repo`, creates a missing repository \
         private first, leaves `._*` and `.DS_Store` out, and answers only after every file's hash on the hub matches \
-        the local file; \
+        the local file; into a repository that was there before the call it writes over a file with other bytes \
+        only when the repository is the folder's own (its git remote, its card, where the folder went before) or \
+        the person's own message names it, and otherwise is refused with the files it would write over and a free \
+        name; \
         `card` commits README.md alone, on the commit it just read, so no other file is written over; \
         `download` is pinned to a full commit id in `revision` (a branch is refused with the commit it is at: call \
         again with that), and its folder takes the name in `into` only when every file is whole; \
@@ -132,7 +138,7 @@ public struct HFAgent: GraniteAgentPackage {
     public static let keeps: String? = "its routes: which owner and repository each folder went to, so the next publish goes to the same place without asking; names and commits only, nothing of your login, on this Mac only"
     public static let makes = [
         AgentMake(kind: "repo", what: "a repository on Hugging Face: created, uploaded into, mirrored, made public or private, renamed or deleted",
-                  into: [], never: "writes over a repository with `create` or `mirror`, or changes visibility, renames or deletes without the person's own words"),
+                  into: [], never: "writes over a repository with `create` or `mirror`; writes over files of a repository that is not the folder's own with `upload`, or changes visibility, renames or deletes, without the person's own words"),
         AgentMake(kind: "file", what: "a file put where the call asked: a card (README.md) committed to a repository, or a file a download wrote on this Mac",
                   into: [], never: "sends `._*` or `.DS_Store`, or converts what it moves"),
         AgentMake(kind: "download", what: "a repository's files at one commit, whole, in a folder of this Mac",

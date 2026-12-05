@@ -88,6 +88,15 @@ extension HFRun {
             return HFFile(path: item.file.path, size: item.hash.size, sha256: item.hash.sha256,
                           state: there == nil ? .uploaded : item.hash.matches(there!) ? .same : .replaced)
         }
+        // A repository that was there before the call is written over only where it is the folder's own, or on the
+        // person's word: a name found taken is not taken by an upload, as a mirror would not take it. The hub's own
+        // `.gitattributes` is no one's work.
+        let over = files.filter { $0.state == .replaced && $0.path != ".gitattributes" }.map(\.path)
+        if !created, !over.isEmpty, !owns(repo, folder: request.folder) {
+            let siblings = try await hub.list(type: repo.type, author: repo.owner, limit: 200, sizes: false).map(\.name)
+            if let refusal = PersonWords.overwrite(repo, replacing: over, ask: request.ask, siblings: siblings,
+                                                   instead: SiblingNames.free(repo.name, among: siblings)) { throw refusal }
+        }
         let sending = files.filter { $0.state != .same }
         let bytes = sending.reduce(Int64(0)) { $0 + $1.size }
         if sending.isEmpty {
@@ -129,6 +138,15 @@ extension HFRun {
         outcome.expected = [HFExpected(kind: .repo, name: repo.id)]
         try finish(&outcome, keep: route(repo, folder: isFolder.boolValue ? local : nil, commit: after.commit))
         return outcome
+    }
+
+    /// Whether a repository is the folder's own: the folder links to it (its git remote, its card), or the folder went
+    /// to it before (a kept route). Its files come from there, so an upload from it may write over them.
+    func owns(_ repo: RepoID, folder: URL?) -> Bool {
+        guard let folder else { return false }
+        func same(_ other: RepoID) -> Bool { other.id.lowercased() == repo.id.lowercased() && other.type == repo.type }
+        if FolderLink.read(folder).contains(where: { same($0.repo) }) { return true }
+        return routes.read().contains { $0.folder == folder.path && same($0.id) }
     }
 
     /// The card alone: README.md committed on the commit that was just read, so the hub refuses it if anything landed

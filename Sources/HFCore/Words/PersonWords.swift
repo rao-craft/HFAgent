@@ -40,6 +40,38 @@ public enum PersonWords {
         }
     }
 
+    /// Nil when an upload may write over files of a repository that was on the hub before the call: the person's
+    /// message names that repository, and does not say not to overwrite or replace. A name heard only inside another
+    /// owner's link or `owner/name` (the source of a copy, say) does not name it. Otherwise the refusal: the files it
+    /// would write over, and a name no repository of the owner has.
+    public static func overwrite(_ repo: RepoID, replacing files: [String], ask: String?, siblings: [String], instead: String) -> HFError? {
+        let way = "Nothing was sent. Call again with `name` \"\(instead)\" (no repository of \(repo.owner) has it) to put these files in a repository of their own"
+        let over = "\(repo.id) was on the hub before this call, and this upload would write over \(files.count) of its files with other bytes (\(Sizes.named(files)))"
+        guard let ask, !ask.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            return .call("\(over). A repository that was there is written over only when it is the folder's own (its git remote, its card, where the folder went before) or on the person's own word, and the host passed no message with this call. \(way), or ask the person to name \(repo.id) in their own words.")
+        }
+        let said = words(ask)
+        let forbidden = said.indices.contains { index in ["overwrit", "replac"].contains { said[index].hasPrefix($0) } && negated(said, before: index) }
+        let apart = others(removedFrom: ask, owner: repo.owner)
+        if !forbidden, named(repo, in: apart, said: words(apart), siblings: siblings) { return nil }
+        let why = forbidden ? "the person's message says not to overwrite or replace" : "it is not the folder's own (its git remote, its card, where the folder went before), and the person's message does not name it"
+        return .call("\(over): \(why). \(way), or ask the person; when their message names \(repo.id) as the place for these files, call again.")
+    }
+
+    /// The message with every mention of another owner's repository taken out: a hub link, or `owner/name`, whose
+    /// owner is not `owner`. "Mirror openshore/gull-small into tidewater" does not name tidewater/gull-small.
+    static func others(removedFrom ask: String, owner: String) -> String {
+        let pattern = #"(?:https?://)?(?:(?:www\.)?(?:huggingface\.co|hf\.co)/(?:datasets/|spaces/|models/)?)?([A-Za-z0-9][A-Za-z0-9._-]*)/([A-Za-z0-9][A-Za-z0-9._-]*)"#
+        guard let expression = try? NSRegularExpression(pattern: pattern) else { return ask }
+        let text = ask as NSString
+        let kept = NSMutableString(string: ask)
+        for match in expression.matches(in: ask, range: NSRange(location: 0, length: text.length)).reversed()
+        where text.substring(with: match.range(at: 1)).lowercased() != owner.lowercased() {
+            kept.replaceCharacters(in: match.range, with: " ")
+        }
+        return kept as String
+    }
+
     /// Whether the word at `index` is told not to be done: "not", "never" or "without" right before it, "not to"
     /// before it, or a shortened "n't" ("don't", "won't", "shouldn't"). "Delete it" asks; "do not delete it" does not.
     static func negated(_ said: [String], before index: Int) -> Bool {

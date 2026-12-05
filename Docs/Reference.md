@@ -94,7 +94,7 @@ Acts. Each runs `hf auth whoami` first, and answers `made`, `expected` and `prob
 | Action | What it does | Refused when |
 |---|---|---|
 | `create` | makes the repository private unless `visibility` says `public`, then reads it back | the name is taken (`call`); the owner is not the login's to publish to (`call`) |
-| `upload` | hashes `path` (a file or a folder, narrowed by `files`), creates a missing repository private first, sends only the files whose bytes the hub does not hold, then reads the record back | no file to send (`call`); a file missing or different on the hub afterwards (`reach`); a large folder and an `hf` older than 1.0.0 (`device`) |
+| `upload` | hashes `path` (a file or a folder, narrowed by `files`), creates a missing repository private first, sends only the files whose bytes the hub does not hold, then reads the record back | no file to send (`call`); files with other bytes in a repository that was there before the call, when it is not the folder's own and the person's message does not name it (`call`, with the files and a name no repository of the owner has); a file missing or different on the hub afterwards (`reach`); a large folder and an `hf` older than 1.0.0 (`device`) |
 | `card` | commits README.md alone, with the commit it just read as its parent, so the hub refuses it if anything landed in between; reads back that README.md is these bytes and that no other file changed | the repository is not there (`call`); no card on disk (`call`: the agent writes none) |
 | `download` | fetches `repo` at `revision` into `<into>.partial`, checks each file against the record, then gives the folder its name | `revision` is not a full commit id (`call`, with the commit the branch is at); `into` already holds files (`call`); a file missing or different afterwards (`reach`; what arrived is kept, and the next call goes on from it) |
 | `mirror` | reads `source` at `revision`, fetches it into a temporary folder, checks every file, creates the target private in the owner's namespace under the sibling name, sends it, and reads every file back | no pinned commit (`call`); the source runs its own code (`auto_map`, or `.py` files), ships pickle files (`.bin`, `.pt`, `.pth`, `.pkl`, `.pickle`, `.ckpt`, `.joblib`) or states no license (`call`); the target exists (`call`); a hash differs (`reach`) |
@@ -110,6 +110,14 @@ with no ask is refused.
 
 All three need the call to name the repository itself (`repo`, or `owner` and `name`): the folder's link and the
 kept routes never choose what is deleted.
+
+An upload asks the same of a repository that was on the hub before the call, when it would write over files there
+with other bytes. It goes on when the repository is the folder's own (its git remote, its card, where the folder went
+before), or when the person's message names it: `owner/name`, its name, or a part of its name no sibling shares. A
+name heard only inside another owner's link or `owner/name`, the source of a copy, names the source, and a message
+that says not to overwrite or replace is no word for it. Otherwise it is refused before anything is sent, with the
+files it would write over and a name no repository of the owner has. A new repository, files not there yet and the
+hub's own `.gitattributes` need no word.
 
 ## What a call answers
 

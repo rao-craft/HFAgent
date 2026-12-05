@@ -16,7 +16,7 @@ HF_BUILD=1 swift test --filter HFBuildTests             # installed with Granite
 HF_LIVE=1 swift test --filter HFLiveTests               # the real hub under your login: it writes (gated, never run by the suite)
 ```
 
-117 tests: 99 in `HFCoreTests`, 18 in `HFAgentTests`, of which 8 are gated and skipped by a plain `swift test`.
+123 tests: 105 in `HFCoreTests`, 18 in `HFAgentTests`, of which 8 are gated and skipped by a plain `swift test`.
 
 What it pins:
 
@@ -29,7 +29,7 @@ What it pins:
   hides them; `.git` and the CLI's `.cache/huggingface` never part of a folder; patterns as the CLI's `--include`
   reads them; a single file as a walk of one; SHA-256 and the git blob id as git and `shasum` give them; a hub file
   matched by the hash the hub states; a folder's own link from its git remote, then its card.
-- **Routing** (12): the four places in order (the call, the folder's link, the kept routes, where the other
+- **Routing** (14): the four places in order (the call, the folder's link, the kept routes, where the other
   repositories are); a link to someone else's repository never a route; this folder's route before the others; two
   owners listed, never chosen; one kept route and nothing asked; the routes kept in one file and following a
   repository; a new name in its siblings' case and separator; the person's words for a visibility change, a rename
@@ -41,11 +41,13 @@ What it pins:
   the owner is not decided, whether a source may be mirrored, the folder checked against the hub), and `query`
   searching; a list with visibility and size; `verify` saying which files differ, are missing or are only on the
   hub; every acting action refused where nothing may change, with the plan step, and every look running there.
-- **Publishing** (24): who is signed in asked first by every act; a command that does not answer ended and refused
+- **Publishing** (28): who is signed in asked first by every act; a command that does not answer ended and refused
   as `reach`; no CLI as `device` with the install line; every command with a time limit and none with a token;
   private unless told; `create` refused when the name is taken and under a namespace that is not the person's; two
   owners refused with both listed, one kept route never asked, a name never made up; an upload leaving out what
-  macOS left, reading every hash back, going where the first went and sending only what changed; one that did not
+  macOS left, reading every hash back, going where the first went and sending only what changed; one that would
+  write over another repository's files refused without the person's word for it, a name heard only in another
+  owner's link no word, and the folder's own repository and new files going as before; one that did not
   land whole a refusal; no visibility changed by an upload; a full storage refused with the private repositories by
   size; a large folder by the resumable upload, and an old client refused before anything is made; one file, or only
   the files asked; nothing kept without a support folder, and the answer saying so; a long answer with the files

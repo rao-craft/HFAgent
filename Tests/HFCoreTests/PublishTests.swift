@@ -195,10 +195,67 @@ final class PublishTests: XCTestCase {
         XCTAssertFalse(world.scratch.exists("support/routes.json"), "a write that did not read back keeps no route")
     }
 
+    func testAnUploadDoesNotWriteOverARepositoryThatWasThereWithoutThePersonsWord() async throws {
+        let world = World()
+        let folder = modelFolder(world.scratch, "harbor-lights")
+        let weights = world.held("tidewater/harbor-lights")["model.safetensors"]
+        // The person named another owner's repository of the same name, the source of a copy: that is not this one.
+        for ask in [nil, "Mirror https://huggingface.co/openshore/harbor-lights into tidewater and link it on the site",
+                    "Copy openshore/harbor-lights over to tidewater", "Do not overwrite tidewater/harbor-lights, put the new build beside it"] {
+            let error = await refusal(try await world.run.perform(HFRequest(action: .upload, repo: "tidewater/harbor-lights", path: folder.path, ask: ask)))
+            XCTAssertEqual(error.kind, .call, ask ?? "no message")
+            let said = error.description
+            XCTAssertTrue(said.contains("tidewater/harbor-lights was on the hub before this call"), said)
+            XCTAssertTrue(said.contains("model.safetensors"), "it names the file it would write over: \(said)")
+            XCTAssertFalse(said.contains("config.json"), "a file not there yet is not written over: \(said)")
+            XCTAssertTrue(said.contains("`name` \"harbor-lights-2\""), "it offers a name no repository of tidewater has: \(said)")
+            if ask == nil { XCTAssertTrue(said.contains("the host passed no message"), said) }
+        }
+        XCTAssertFalse(world.hub.typed.contains("upload"), "nothing was sent")
+        XCTAssertEqual(world.held("tidewater/harbor-lights")["model.safetensors"], weights)
+        XCTAssertFalse(world.scratch.exists("support/routes.json"), "a refused upload keeps no route")
+    }
+
+    func testThePersonNamingTheRepositoryLetsAnUploadWriteOverIt() async throws {
+        for ask in ["Upload the new weights into tidewater/harbor-lights.", "The new build replaces what is in harbor-lights."] {
+            let world = World()
+            let folder = modelFolder(world.scratch, "harbor-lights")
+            let outcome = try await world.run.perform(HFRequest(action: .upload, repo: "tidewater/harbor-lights", path: folder.path, ask: ask))
+            XCTAssertEqual(outcome.files?.map(\.state), [.uploaded, .replaced, .uploaded], ask)
+            XCTAssertEqual(outcome.made.map(\.state), [.rewritten])
+            XCTAssertEqual(world.held("tidewater/harbor-lights")["model.safetensors"], FakeHub.bytes(2048, fill: 3))
+        }
+    }
+
+    func testAnUploadThatOnlyAddsFilesToARepositoryThatWasThereNeedsNoWord() async throws {
+        let world = World()
+        // The card as the hub holds it, the hub's own `.gitattributes` in another form, and a file not there yet.
+        world.scratch.write("lights/README.md", "# harbor-lights\n")
+        world.scratch.write("lights/.gitattributes", "*.safetensors filter=lfs diff=lfs merge=lfs -text\n*.bin filter=lfs diff=lfs merge=lfs -text\n")
+        world.scratch.write("lights/notes/eval.txt", "scores\n")
+        let outcome = try await world.run.perform(HFRequest(action: .upload, repo: "tidewater/harbor-lights", path: world.scratch.url("lights").path))
+        XCTAssertEqual(outcome.files?.map(\.path), [".gitattributes", "README.md", "notes/eval.txt"])
+        XCTAssertEqual(outcome.files?.map(\.state), [.replaced, .same, .uploaded])
+        XCTAssertEqual(world.held("tidewater/harbor-lights")["notes/eval.txt"], Data("scores\n".utf8))
+        XCTAssertEqual(world.held("tidewater/harbor-lights")["model.safetensors"], FakeHub.bytes(8192, fill: 5))
+    }
+
+    func testTheFoldersOwnRepositoryIsWrittenOverWithNoWord() async throws {
+        let world = World()
+        // A folder whose git remote is the repository: it is where the repository's files come from.
+        let folder = modelFolder(world.scratch, "lights")
+        world.scratch.write("lights/.git/config", "[remote \"origin\"]\n\turl = https://huggingface.co/tidewater/harbor-lights\n")
+        let outcome = try await world.run.perform(HFRequest(action: .upload, repo: "tidewater/harbor-lights", path: folder.path))
+        XCTAssertEqual(outcome.files?.first { $0.path == "model.safetensors" }?.state, .replaced)
+        XCTAssertEqual(world.held("tidewater/harbor-lights")["model.safetensors"], FakeHub.bytes(2048, fill: 3))
+        // And where a folder went before (a kept route): its second upload is in testASecondUploadGoesWhereTheFirstWent….
+    }
+
     func testAnUploadChangesNoVisibilityAndSaysSo() async throws {
         let world = World()
         let folder = modelFolder(world.scratch)
-        let outcome = try await world.run.perform(HFRequest(action: .upload, repo: "tidewater/harbor-lights", visibility: .public, path: folder.path))
+        let outcome = try await world.run.perform(HFRequest(action: .upload, repo: "tidewater/harbor-lights", visibility: .public, path: folder.path,
+                                                            ask: "Upload the new weights to tidewater/harbor-lights and make it public"))
         XCTAssertEqual(world.hub.repo("tidewater/harbor-lights")?.isPrivate, true)
         XCTAssertEqual(outcome.problems.map(\.kind), ["visibility"])
         XCTAssertFalse(world.hub.asked.contains("visibility"))
@@ -210,7 +267,8 @@ final class PublishTests: XCTestCase {
         let world = World()
         world.hub.full = ["tidewater"]
         let folder = modelFolder(world.scratch)
-        let error = await refusal(try await world.run.perform(HFRequest(action: .upload, repo: "tidewater/harbor-lights", path: folder.path)))
+        let error = await refusal(try await world.run.perform(HFRequest(action: .upload, repo: "tidewater/harbor-lights", path: folder.path,
+                                                                        ask: "Upload the new weights to harbor-lights")))
         XCTAssertEqual(error.kind, .reach)
         let said = error.description
         XCTAssertTrue(said.contains("tidewater's private storage is full"))
