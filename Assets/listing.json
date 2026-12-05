@@ -1,24 +1,26 @@
 {
   "name": "HF",
-  "tagline": "Hugging Face under your own login, in any phase of a turn: a repository's record with every file's size and hash, the owner a publish goes to, and a create, download, upload, card or mirror read back from the hub by hash.",
+  "tagline": "Hugging Face under your own login: what the hub holds, where a model should go, and every upload read back by size and hash.",
   "category": "developer",
   "keywords": [
     "hugging face",
     "hf",
     "hub",
     "models",
-    "datasets",
-    "spaces",
     "upload",
     "download",
     "mirror",
-    "model card",
-    "sha256",
-    "verify",
-    "publish"
+    "model card"
   ],
   "platforms": [
     "macOS 26"
   ],
-  "license": "MIT"
+  "license": "MIT",
+  "illustrations": [
+    {
+      "path": "Assets/illustrations/what-you-get.png",
+      "alt": "A Craft reply: tidewater/sandpiper-mini created private and four files uploaded, each matching by size and SHA-256, beside a card of the files on the hub, each ticked.",
+      "caption": "HF answers what the hub holds, file by file."
+    }
+  ]
 }
