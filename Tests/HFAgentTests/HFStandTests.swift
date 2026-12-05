@@ -127,8 +127,15 @@ final class HFStandTests: XCTestCase {
     func testTheToolsFoundAreTheStandIns() throws {
         let stand = try stand()
         let tools = try HFTools.locate(environment: stand.environment)
-        XCTAssertEqual(tools.hf, stand.folder.appendingPathComponent("bin/hf").path)
-        XCTAssertEqual(tools.python, "/usr/bin/python3", "the Python the stand-in CLI itself runs under")
+        // A run finds the tools the stand builds outside its own folder (`standenv.tools()`: launchers and compiled
+        // programs, no source), so the `hf` on the PATH is in that folder, not in the stand's own bin/.
+        let built = try Stand.python(["-c", "import sys; sys.path.insert(0, sys.argv[1]); import standenv; print(standenv.tools())", stand.folder.path],
+                                     environment: ProcessInfo.processInfo.environment).trimmingCharacters(in: .whitespacesAndNewlines)
+        XCTAssertEqual(tools.hf, built + "/bin/hf")
+        // That launcher is a shell script that runs its own Python, and the agent names a Python only from a `#!…python`
+        // first line, so the hub library is read through the `python3` on the run's PATH.
+        let onPath = (stand.environment["PATH"] ?? "").split(separator: ":").map { $0 + "/python3" }.first { FileManager.default.isExecutableFile(atPath: $0) }
+        XCTAssertEqual(tools.python, onPath, "a shell launcher: the `python3` on the run's PATH")
         XCTAssertEqual(stand.environment["STAND_STATE"].map { URL(fileURLWithPath: $0).resolvingSymlinksInPath().path }, stand.state.resolvingSymlinksInPath().path)
     }
 
