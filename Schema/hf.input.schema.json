@@ -1,0 +1,96 @@
+{
+  "$id" : "https://github.com/rao-craft/HFAgent/blob/main/Schema/hf.input.schema.json",
+  "$schema" : "https://json-schema.org/draft/2020-12/schema",
+  "description" : "Every field a call to hf may give; `directory` is Craft's, never the model's.",
+  "properties" : {
+    "action" : {
+      "description" : "what to do: `whoami`, `show`, `exists`, `list`, `search`, `verify` only look; `create`, `download`, `upload`, `card`, `mirror` change the hub or this Mac; `visibility`, `rename`, `delete` run only when the person's own message asks; left out, the phase of the turn chooses (the record, the route, or the check of what is on disk)",
+      "enum" : [
+        "whoami",
+        "show",
+        "exists",
+        "list",
+        "search",
+        "verify",
+        "create",
+        "download",
+        "upload",
+        "card",
+        "mirror",
+        "visibility",
+        "rename",
+        "delete"
+      ],
+      "type" : "string"
+    },
+    "files" : {
+      "description" : "which files, by name or shell pattern (`*.safetensors`, `tokenizer*`); left out, all of them",
+      "items" : {
+        "type" : "string"
+      },
+      "type" : "array"
+    },
+    "into" : {
+      "description" : "the folder a `download` lands in; left out, a folder named after the repository in the project folder",
+      "type" : "string"
+    },
+    "message" : {
+      "description" : "the commit message of an `upload` or a `card`, one line saying what changed",
+      "type" : "string"
+    },
+    "name" : {
+      "description" : "a repository's name without its owner, for `create`, `upload` and `mirror` when `repo` is not given",
+      "type" : "string"
+    },
+    "owner" : {
+      "description" : "the user or organization to publish under, only when the person named one; left out, the routing decides and a refusal lists the candidates when it cannot",
+      "type" : "string"
+    },
+    "path" : {
+      "description" : "the local file or folder: what `upload` sends, where `card` finds README.md, what `verify` checks; relative to the project folder or absolute",
+      "type" : "string"
+    },
+    "query" : {
+      "description" : "the words a `search` looks for; a call with `query` and no `action` searches",
+      "type" : "string"
+    },
+    "repo" : {
+      "description" : "the repository, as `owner/name` or a huggingface.co link; a bare name gets its owner from the routing; left out, the folder's own link or kept route is used",
+      "type" : "string"
+    },
+    "revision" : {
+      "description" : "a full 40-character commit id: the pin `download` and `mirror` need (`show` answers the head commit to pin); for `show` and `verify`, the commit to read",
+      "type" : "string"
+    },
+    "source" : {
+      "description" : "the repository a `mirror` copies, as `owner/name` or a link; with no `action` while a plan is written, the answer says whether it may be mirrored",
+      "type" : "string"
+    },
+    "to" : {
+      "description" : "a `rename`'s new name, or `owner/name` to move it to another namespace of the person's",
+      "type" : "string"
+    },
+    "type" : {
+      "description" : "`model`, `dataset` or `space`; `model` when left out",
+      "enum" : [
+        "model",
+        "dataset",
+        "space"
+      ],
+      "type" : "string"
+    },
+    "visibility" : {
+      "description" : "`private` or `public`: a new repository is private when this is left out; for the `visibility` action, what the person asked for",
+      "enum" : [
+        "private",
+        "public"
+      ],
+      "type" : "string"
+    }
+  },
+  "required" : [
+
+  ],
+  "title" : "What hf takes (craft-agent/1)",
+  "type" : "object"
+}

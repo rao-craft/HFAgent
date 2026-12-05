@@ -2,14 +2,14 @@
 
 Works with Hugging Face through the `hf` CLI under the person's own login, in any phase: it reads a repository's record with every file's size and hash, finds which owner a publish goes to, and creates, downloads, uploads, writes a card or mirrors, each read back from the hub by hash; it changes visibility, renames or deletes only on the person's own words.
 
-hf's copy of Craft's agent standard (`craft-agent/1`, Craft's `Schema/Agent.md`), written by hand from its record
-until `craft agents schema hf` writes it. Everything above **Changes** is written again each time; Changes is hf's
-own log.
+hf's copy of Craft's agent standard (`craft-agent/1`, Craft's `Schema/Agent.md`), written by
+`craft agents schema hf` from its record. Everything above **Changes** is written again each time; Changes is
+hf's own log.
 
 | File | What it holds |
 | --- | --- |
-| `hf.input.schema.json` | What it takes, as JSON Schema: written by `craft agents schema hf`, not here yet |
-| `hf.answer.schema.json` | What it answers: `granite-answer/1` with its own kinds: written by `craft agents schema hf`, not here yet |
+| [`hf.input.schema.json`](hf.input.schema.json) | What it takes, as JSON Schema |
+| [`hf.answer.schema.json`](hf.answer.schema.json) | What it answers: `granite-answer/1` with its own kinds |
 
 ## What it takes
 
@@ -30,24 +30,21 @@ own log.
 | `query` | no | the words a `search` looks for; a call with `query` and no `action` searches |
 | `to` | no | a `rename`'s new name, or `owner/name` to move it to another namespace of the person's |
 
-`action` is a choice of fourteen, `type` of three, `visibility` of two; `files` is a list of strings; every other
-field is a string. `directory` is filled by Craft with the project folder. The person's request is offered beside the
-call, never in it: `visibility`, `rename` and `delete` read it there, so a model cannot write the words that allow
-them.
+`directory` is filled by Craft with the project folder. The person's request and the host's model are offered
+beside the call, never in it.
 
 ## What it keeps
 
-Its routes: which owner and repository each folder went to, so the next publish goes to the same place without asking; names and commits only, nothing of your login, on this Mac only (`keeps`): `routes.json` (`hf-routes/1`) in the folder
-Craft keeps for it, `~/.rao/apps/craft/agent-support/HFAgent/`, handed over as `host.support` and kept across calls,
-updates, rebuilds and removal.
+Its routes: which owner and repository each folder went to, so the next publish goes to the same place without asking; names and commits only, nothing of your login, on this Mac only (`keeps`): in the folder Craft keeps for it,
+`~/.rao/apps/craft/agent-support/HFAgent/`, handed over as `host.support` and kept across calls, updates, rebuilds
+and removal.
 
 ## Where it is available
 
-Craft's model may call it on its own choice in: `sourcing`, `strategizing`, `craft`, `test` (`phases`). The person's
-`$hf` runs it in a question whatever it lists. Each call is handed the phase it was made in (`host.phase`), and does
+Craft's model may call it on its own choice in: `sourcing`, `strategizing`, `craft`, `test` (`phases`). The person's `$hf`
+runs it in a question whatever it lists. Each call is handed the phase it was made in (`host.phase`), and does
 what matters there.
-A call made in `sourcing` or `strategizing` changes nothing: no file in the project's folder, nothing outside this
-Mac. An acting action called there is refused as `call`, and the refusal gives the plan step to write.
+A call made in `sourcing` or `strategizing` changes nothing: no file in the project's folder, nothing outside this Mac.
 
 It requires the internet (`internet`) (`requires`): while that does not hold, Craft leaves it out of the turn
 and tells a call to it why.
@@ -56,36 +53,21 @@ and tells a call to it why.
 
 | Kind | What | Into | Never |
 | --- | --- | --- | --- |
-| `repo` | a repository on Hugging Face: created, uploaded into, mirrored, made public or private, renamed or deleted | | writes over a repository with `create` or `mirror`, or changes visibility, renames or deletes without the person's own words |
-| `file` | a file put where the call asked: a card (README.md) committed to a repository, or a file a download wrote on this Mac | | sends `._*` or `.DS_Store`, or converts what it moves |
-| `download` | a repository's files at one commit, whole, in a folder of this Mac | | downloads a branch: a download is pinned to a full commit id |
-
-No folder is declared (`into`): a download lands where the call says, and a repository is on the hub, not in the
-project. A made thing that is on the hub is listed in `paths` by the routes file the call wrote.
+| `repo` | a repository on Hugging Face: created, uploaded into, mirrored, made public or private, renamed or deleted |  | writes over a repository with `create` or `mirror`, or changes visibility, renames or deletes without the person's own words |
+| `file` | a file put where the call asked: a card (README.md) committed to a repository, or a file a download wrote on this Mac |  | sends `._*` or `.DS_Store`, or converts what it moves |
+| `download` | a repository's files at one commit, whole, in a folder of this Mac |  | downloads a branch: a download is pinned to a full commit id |
 
 ## What it answers
 
 A `granite-answer/1` answer (Granite's `Schema/GraniteAgent.md` §4.2): `paths`, `made` against `expected` by kind and
-name, `problems` for what it could only do in part, and its own keys beside them, each there only when the call
-filled it: `action` (what was done), `phase`, `user`, `orgs`, `owner`, `repo`, `type`, `visibility`, `commit`, `url`,
-`exists`, `route` (the owner and how it was decided, or the candidates), `naming` (the name a new repository takes
-beside its owner's others), `record` (license, gating, remote code, pickle files, every file with its size and hash),
-`files` (the call's files, local against the hub: `uploaded`, `replaced`, `same`, `matched`, `differs`, `missing`),
-`leftOut`, `onlyOnHub`, `whole`, `repos`, `storage`, `source` (a mirror's source and whether it may be mirrored) and
-`into`. Craft measures each acting call by what it made of what it expected.
-
-Problem kinds: `visibility` (an upload changes none), `message` (a large-folder upload takes none), `others` (another
-writer committed beside a card), `unlisted` (the host offered no folder, so a made thing on the hub has no file to
-be listed by) and `trim` (a long list cut to fit the answer).
+name, `problems` for what it could only do in part, `payloads` for files that keep a standard of their own,
+`interactions` for what it asks a client to do with its files (`preview`: Canvas, in Craft), and its own keys beside
+them. Craft measures each call by what it made of what it expected.
 
 ## How it refuses
 
-With an `AgentRefusal`: a kind and reasons, each with its fix. `call` is the call's to correct (which owner, a branch
-where a commit is needed, a name that is taken, an acting action while a plan is written, an action that needs the
-person's words); `device` is the person's to install (no `hf` on the PATH, no hub library, a client too old for a
-large upload); `reach` is tried again once the reason is gone (nobody signed in: `hf auth login`; a command that did
-not answer in its time and was ended; the owner's private storage full, with its private repositories by size; an
-upload that did not land whole).
+With an `AgentRefusal`: a kind and reasons, each with its fix. `input` and `call` are the call's to correct; `build`,
+`device`, `reach`, `model` and `host` what stood in the way; `answer` and `parse` its own bug.
 
 ## Changes
 
