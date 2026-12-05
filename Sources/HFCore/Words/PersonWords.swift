@@ -20,11 +20,11 @@ public enum PersonWords {
             return .call("`\(action.rawValue)` runs only when the person's own message asks for it, and the host passed no message with this call. Ask the person to say it in their own words (\(wanted(action, repo, visibility))), then call again.")
         }
         let said = words(ask)
-        func says(_ stems: String...) -> Bool { said.contains { word in stems.contains { word.hasPrefix($0) } } }
+        func says(_ stems: String...) -> Bool { said.indices.contains { index in stems.contains { said[index].hasPrefix($0) } && !negated(said, before: index) } }
         switch action {
         case .visibility:
             let word = (visibility ?? .private).rawValue
-            if said.contains(word) { return nil }
+            if said.indices.contains(where: { said[$0] == word && !negated(said, before: $0) }) { return nil }
             return .call("Making \(repo.id) \(word) runs only on the person's own word, and their message does not say \"\(word)\". Ask the person; when their message says it, call again.")
         case .rename:
             if says("renam", "mov", "transfer") { return nil }
@@ -38,6 +38,18 @@ public enum PersonWords {
         default:
             return nil
         }
+    }
+
+    /// Whether the word at `index` is told not to be done: "not", "never" or "without" right before it, "not to"
+    /// before it, or a shortened "n't" ("don't", "won't", "shouldn't"). "Delete it" asks; "do not delete it" does not.
+    static func negated(_ said: [String], before index: Int) -> Bool {
+        guard index >= 1 else { return false }
+        let one = said[index - 1]
+        let two = index >= 2 ? said[index - 2] : ""
+        if ["not", "never", "without", "dont", "wont", "cannot"].contains(one) { return true }
+        if one == "t", ["don", "won", "shouldn", "mustn", "can", "didn", "doesn", "wouldn"].contains(two) { return true }
+        if ["to", "ever", "yet"].contains(one), ["not", "never"].contains(two) { return true }
+        return false
     }
 
     /// Whether a message names a repository: its whole name, or a part of the name (three letters or more) that no

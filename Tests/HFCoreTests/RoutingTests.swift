@@ -149,4 +149,14 @@ final class RoutingTests: XCTestCase {
             XCTAssertNotNil(PersonWords.refusal(for: .delete, repo: repo, ask: "delete 8 of the old bit files", siblings: siblings), "the two halves, not in a row")
         }
     }
+
+    func testAWordSaidAsAThingNotToDoDoesNotAsk() {
+        let repo = RepoID(owner: "tidewater", name: "sandpiper-mini")
+        XCTAssertNotNil(PersonWords.refusal(for: .delete, repo: repo, ask: "Do not delete sandpiper-mini, just update its card."))
+        XCTAssertNotNil(PersonWords.refusal(for: .delete, repo: repo, ask: "upload the new one, don't remove sandpiper-mini"))
+        XCTAssertNotNil(PersonWords.refusal(for: .rename, repo: repo, ask: "fix the card without renaming sandpiper-mini"))
+        XCTAssertNotNil(PersonWords.refusal(for: .visibility, repo: repo, visibility: .public, ask: "sandpiper-mini is not public yet, keep it that way"))
+        XCTAssertNil(PersonWords.refusal(for: .delete, repo: repo, ask: "It is not needed any more: delete sandpiper-mini."), "a `not` about something else")
+        XCTAssertNil(PersonWords.refusal(for: .visibility, repo: repo, visibility: .public, ask: "make sandpiper-mini public"))
+    }
 }
