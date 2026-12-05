@@ -22,19 +22,25 @@ extension HFRun {
         guard account.namespaces.contains(owner) else {
             throw HFError.call("\(owner) is not a namespace this login publishes to (\(account.namespaces.joined(separator: ", "))). Call again with `owner` as one of them.")
         }
+        let siblings = try await hub.list(type: type, author: owner, limit: 100, sizes: false).map(\.name)
         let naming: HFNaming
         if let name = resolved.name {
             naming = HFNaming(name: name, why: "the call names it")
         } else {
-            let siblings = try await hub.list(type: type, author: owner, limit: 100, sizes: false)
-            naming = SiblingNames.name(for: source.name, among: siblings.map(\.name))
+            naming = SiblingNames.mirrorName(for: source.name, among: siblings)
         }
         let target = RepoID(owner: owner, name: naming.name, type: type)
         guard target != source else {
             throw HFError.call("\(source.id) cannot be mirrored onto itself. Call again with another `owner` or `name`.")
         }
         if let there = try await hub.info(target) {
-            throw HFError.call("\(target.id) already exists (\(there.visibility.rawValue), at commit \(there.commit.prefix(7))): a mirror never writes over a repository. Call again with another `name`, or `show` it to see whether it is the mirror already.")
+            // The name to call again with: the one the owner's mirrors would give it, else the first free one beside it.
+            let conventional = SiblingNames.mirrorName(for: source.name, among: siblings)
+            let taken = Set(siblings.map { $0.lowercased() } + [target.name.lowercased()])
+            let instead = taken.contains(conventional.name.lowercased())
+                ? HFNaming(name: SiblingNames.free(conventional.name, among: siblings + [target.name]), why: "the first name beside it that no repository of \(owner)'s has")
+                : conventional
+            throw HFError.call("\(target.id) already exists (\(there.visibility.rawValue), at commit \(there.commit.prefix(7))): a mirror never writes over a repository. Call again with `name` \"\(instead.name)\" (\(instead.why)), or `show` \(target.id) to see whether it is the mirror already.")
         }
         let large = hub.limits.isLarge(bytes: record.bytes, files: record.files.count)
         if large {

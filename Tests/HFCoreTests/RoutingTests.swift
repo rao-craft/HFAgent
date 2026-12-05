@@ -102,6 +102,13 @@ final class RoutingTests: XCTestCase {
         XCTAssertEqual(SiblingNames.name(for: "Gull_Small", among: ["harbor-lights", "tide_tables", "kelp"]).name, "gull_small", "siblings that disagree on what goes between words change only the case")
         XCTAssertEqual(SiblingNames.name(for: "my model v2", among: []).name, "my-model-v2")
         XCTAssertTrue(SiblingNames.name(for: "Gull_Small", among: ["harbor-lights", "sandpiper-mini"]).why.contains("lowercase"))
+
+        // A mirror takes the ending its owner's mirrors have, in their own spelling; with none, it is named as above.
+        XCTAssertEqual(SiblingNames.mirrorName(for: "SmolLM2-135M", among: ["gull-small-mirror", "tern-base-mirror", "harbor-lights", "SmolLM2-135M"]).name, "SmolLM2-135M-mirror")
+        XCTAssertEqual(SiblingNames.mirrorName(for: "Gull_Small", among: ["kelp_mirror", "tide_tables", "tern_mirror"]).name, "gull_small_mirror")
+        XCTAssertEqual(SiblingNames.mirrorName(for: "Gull_Small", among: ["harbor-lights", "sandpiper-mini"]).name, "gull-small")
+        XCTAssertEqual(SiblingNames.mirrorName(for: "gull-small-mirror", among: ["kelp-mirror", "tern-mirror"]).name, "gull-small-mirror", "an ending is never doubled")
+        XCTAssertEqual(SiblingNames.mirrorName(for: "gull", among: ["mirror"]).name, "gull", "a name that is only the word is no ending")
     }
 
     func testAVisibilityChangeNeedsThePersonsWord() {

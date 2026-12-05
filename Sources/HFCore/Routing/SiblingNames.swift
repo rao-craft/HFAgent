@@ -28,6 +28,26 @@ public enum SiblingNames {
         return HFNaming(name: name, why: "the owner's \(siblings.count) other repositories are written " + why.joined(separator: ", with "))
     }
 
+    /// A mirror's name beside its owner's other repositories: as `name(for:among:)` writes it, then with the word its
+    /// owner's mirrors end in (`gull-small-mirror`, `tern_base_mirror`) when one of them does. A person's mirrors are
+    /// the owner's own convention for a copy, so the copy takes it even where the plain name is free.
+    public static func mirrorName(for base: String, among siblings: [String]) -> HFNaming {
+        let naming = name(for: base, among: siblings)
+        let endings = siblings.compactMap { sibling -> String? in
+            let lower = sibling.lowercased()
+            for ending in ["-mirror", "_mirror", ".mirror"] where lower.hasSuffix(ending) && lower.count > ending.count {
+                return String(sibling.suffix(ending.count))
+            }
+            return nil
+        }
+        guard let ending = Dictionary(grouping: endings, by: { $0 }).max(by: { $0.value.count < $1.value.count })?.key,
+              !naming.name.lowercased().hasSuffix(ending.lowercased()) else { return naming }
+        let mirrors = siblings.filter { $0.lowercased().hasSuffix(ending.lowercased()) }
+        let shown = mirrors.prefix(3).joined(separator: ", ")
+        return HFNaming(name: naming.name + ending,
+                        why: "the owner's mirrors end in `\(ending)` (\(shown))" + (naming.why.hasPrefix("the owner's") ? "; " + naming.why : ""))
+    }
+
     /// A name beside `name` that none of the owner's repositories has: `name-2`, then `name-3`, written with `_` when
     /// the name is.
     public static func free(_ name: String, among siblings: [String]) -> String {

@@ -16,7 +16,7 @@ HF_BUILD=1 swift test --filter HFBuildTests             # installed with Granite
 HF_LIVE=1 swift test --filter HFLiveTests               # the real hub under your login: it writes (gated, never run by the suite)
 ```
 
-127 tests: 109 in `HFCoreTests`, 18 in `HFAgentTests`, of which 8 are gated and skipped by a plain `swift test`.
+128 tests: 110 in `HFCoreTests`, 18 in `HFAgentTests`, of which 8 are gated and skipped by a plain `swift test`.
 
 What it pins:
 
@@ -53,8 +53,9 @@ What it pins:
   size; a large folder by the resumable upload, and an old client refused before anything is made; one file, or only
   the files asked; nothing kept without a support folder, and the answer saying so; a long answer with the files
   that need attention first; a card alone on the commit just read, and refused when another commit landed first.
-- **Moving** (18): a download refused for a branch with the commit it is at, landing in `.partial` and renamed when
-  whole, kept when not, never writing over a folder; a mirror under the name its siblings would give it, refused for
+- **Moving** (19): a download refused for a branch with the commit it is at, landing in `.partial` and renamed when
+  whole, kept when not, never writing over a folder; a mirror under the name its siblings would give it, with the
+  ending its owner's mirrors have, a taken name's refusal naming the free one to call again with, refused for
   remote code, pickle weights or no license before anything is fetched, never writing over a repository, a hash that
   differs after the copy a refusal, a source that did not arrive whole creating nothing; a visibility change read
   back from outside, and one the hub did not apply refused; a rename and a delete only on the person's words, a

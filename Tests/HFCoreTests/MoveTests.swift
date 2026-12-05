@@ -103,6 +103,30 @@ final class MoveTests: XCTestCase {
         XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: world.scratch.url("tmp").path), [], "the copy's own folder is removed")
     }
 
+    func testAMirrorTakesTheEndingTheOwnersMirrorsHaveAndATakenNameSaysTheFreeOne() async throws {
+        let world = World()
+        world.hub.seed("tidewater/tern-base-mirror", private: true, files: ["config.json": Data("{}".utf8)])
+        world.hub.seed("tidewater/kelp-mirror", private: true, files: ["config.json": Data("{}".utf8)])
+        let head = try XCTUnwrap(world.hub.repo("openshore/Gull_Small")?.head.sha)
+
+        // The plain name taken by the studio's own work: a call that names it is told the name its mirrors would give.
+        world.hub.seed("tidewater/gull-small", private: true, files: ["config.json": Data("{\"tuned\": true}".utf8)])
+        let taken = await refusal(try await world.run.perform(HFRequest(action: .mirror, name: "gull-small", revision: head, source: "openshore/Gull_Small", moment: .craft)))
+        XCTAssertEqual(taken.kind, .call)
+        XCTAssertTrue(taken.description.contains("`name` \"gull-small-mirror\""), taken.description)
+        XCTAssertTrue(taken.description.contains("mirrors end in `-mirror`"), taken.description)
+        XCTAssertEqual(world.hub.repo("tidewater/gull-small")?.head.files["config.json"], Data("{\"tuned\": true}".utf8), "nothing written over")
+
+        // Named by nothing, the mirror takes the ending.
+        let outcome = try await world.run.perform(HFRequest(action: .mirror, revision: head, source: "openshore/Gull_Small", moment: .craft))
+        XCTAssertEqual(outcome.repo, "tidewater/gull-small-mirror")
+        XCTAssertTrue(outcome.naming?.why.contains("mirrors end in `-mirror`") == true, outcome.naming?.why ?? "")
+
+        // Once that name is taken too, the refusal names the first free one beside it.
+        let again = await refusal(try await world.run.perform(HFRequest(action: .mirror, name: "gull-small", revision: head, source: "openshore/Gull_Small", moment: .craft)))
+        XCTAssertTrue(again.description.contains("`name` \"gull-small-mirror-2\""), again.description)
+    }
+
     func testAMirrorIsRefusedForRemoteCodePickleWeightsOrNoLicenseBeforeAnythingIsFetched() async throws {
         let cases: [(String, String)] = [("openshore/gull-custom", "ships code that runs when it is loaded (modeling_gull.py)"),
                                          ("openshore/gull-pickle", "ships pickle weights (pytorch_model.bin)"),
@@ -134,6 +158,7 @@ final class MoveTests: XCTestCase {
         let taken = await refusal(try await world.run.perform(HFRequest(action: .mirror, name: "sandpiper-mini", revision: head, source: "openshore/Gull_Small")))
         XCTAssertEqual(taken.kind, .call)
         XCTAssertTrue(taken.description.contains("tidewater/sandpiper-mini already exists"))
+        XCTAssertTrue(taken.description.contains("`name` \"gull-small\""), "the refusal names the name to call again with: \(taken.description)")
         XCTAssertFalse(world.hub.typed.contains("download") || world.hub.typed.contains("repos create"))
 
         let outside = await refusal(try await world.run.perform(HFRequest(action: .mirror, owner: "openshore", name: "copy", revision: head, source: "openshore/Gull_Small")))
