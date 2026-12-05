@@ -1,0 +1,24 @@
+{
+  "name": "HF",
+  "tagline": "Hugging Face under your own login, in any phase of a turn: a repository's record with every file's size and hash, the owner a publish goes to, and a create, download, upload, card or mirror read back from the hub by hash.",
+  "category": "developer",
+  "keywords": [
+    "hugging face",
+    "hf",
+    "hub",
+    "models",
+    "datasets",
+    "spaces",
+    "upload",
+    "download",
+    "mirror",
+    "model card",
+    "sha256",
+    "verify",
+    "publish"
+  ],
+  "platforms": [
+    "macOS 26"
+  ],
+  "license": "MIT"
+}

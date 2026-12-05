@@ -47,23 +47,24 @@ final class HFBuildTests: XCTestCase {
         XCTAssertEqual(record.action, .show)
         XCTAssertEqual(record.record?.files.map(\.path), ["config.json", "model.safetensors"])
 
-        // A refusal crosses the wire with its kind: an act where nothing may change, and nobody signed in.
+        // A refusal crosses the wire with its kind (as Granite's `AgentRemoteError.refused`): an act where nothing may
+        // change, and nobody signed in.
         do {
             _ = try await AgentProcess(executable: executable, environment: environment)
                 .perform(word: "hf", input: Data(#"{"action": "delete", "repo": "tidewater/sandpiper-mini"}"#.utf8),
                          host: AgentHost(ask: "delete tidewater/sandpiper-mini", phase: .strategizing, support: support))
             XCTFail("a delete while a plan is written")
-        } catch {
-            XCTAssertEqual(AgentRefusal.of(error)?.kind, .call, "\(error)")
+        } catch AgentRemoteError.refused(_, let refusal, let message) {
+            XCTAssertEqual(refusal.kind, .call, message)
+            XCTAssertTrue(message.contains("Delete tidewater/sandpiper-mini on Hugging Face"), "the plan step to write crosses with it: \(message)")
         }
         do {
             _ = try await AgentProcess(executable: executable, environment: FakeTools.environment(tools, more: ["FAKE_HF_SIGNED_OUT": "1"]))
                 .perform(word: "hf", input: Data(#"{"action": "create", "repo": "tidewater/kelp"}"#.utf8), host: AgentHost(phase: .craft, support: support))
             XCTFail("nobody is signed in")
-        } catch {
-            let refusal = try XCTUnwrap(AgentRefusal.of(error), "\(error)")
-            XCTAssertEqual(refusal.kind, .reach)
-            XCTAssertTrue(refusal.description.contains("hf auth login"))
+        } catch AgentRemoteError.refused(_, let refusal, let message) {
+            XCTAssertEqual(refusal.kind, .reach, message)
+            XCTAssertTrue(message.contains("hf auth login"), message)
         }
     }
 
