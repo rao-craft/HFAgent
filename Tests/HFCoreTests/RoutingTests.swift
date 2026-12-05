@@ -136,4 +136,17 @@ final class RoutingTests: XCTestCase {
         XCTAssertNotNil(PersonWords.refusal(for: .delete, repo: repo, ask: nil, siblings: siblings))
         XCTAssertTrue(shared?.description.contains("Ask the person") ?? false)
     }
+
+    func testADeleteHearsANumberedPartSaidApart() {
+        for (name, other) in [("sandpiper-8bit", "sandpiper-4bit"), ("sandpiper-8-bit", "sandpiper-4-bit")] {
+            let repo = RepoID(owner: "tidewater", name: name)
+            let siblings = [name, other, "harbor-lights"]
+            XCTAssertNil(PersonWords.refusal(for: .delete, repo: repo, ask: "Remove the 8-bit one on the hub and upload the 4-bit, private.", siblings: siblings), name)
+            XCTAssertNil(PersonWords.refusal(for: .delete, repo: repo, ask: "delete the 8 bit model", siblings: siblings), name)
+            XCTAssertNil(PersonWords.refusal(for: .delete, repo: repo, ask: "delete the 8bit model", siblings: siblings), name)
+            XCTAssertNotNil(PersonWords.refusal(for: .delete, repo: repo, ask: "Remove the 4-bit one.", siblings: siblings), "the sibling's part, not its own")
+            XCTAssertNotNil(PersonWords.refusal(for: .delete, repo: repo, ask: "delete the bit one", siblings: siblings), "half of the part")
+            XCTAssertNotNil(PersonWords.refusal(for: .delete, repo: repo, ask: "delete 8 of the old bit files", siblings: siblings), "the two halves, not in a row")
+        }
+    }
 }

@@ -41,14 +41,48 @@ public enum PersonWords {
     }
 
     /// Whether a message names a repository: its whole name, or a part of the name (three letters or more) that no
-    /// sibling's name has.
+    /// sibling's name has. A part with a number in it (`8bit`, `q4`, `v2`) is also heard when the person wrote it
+    /// apart ("the 8-bit one"), since that is how such a part is said.
     static func named(_ repo: RepoID, in ask: String, said: [String], siblings: [String]) -> Bool {
         let lower = ask.lowercased()
         if lower.contains(repo.id.lowercased()) { return true }
         let name = repo.name.lowercased()
         if lower.range(of: "(?<![a-z0-9._-])\(NSRegularExpression.escapedPattern(for: name))(?![a-z0-9_-])", options: .regularExpression) != nil { return true }
-        let others = Set(siblings.filter { $0.lowercased() != name }.flatMap(tokens))
-        return tokens(repo.name).contains { $0.count >= 3 && !others.contains($0) && said.contains($0) }
+        let others = Set(siblings.filter { $0.lowercased() != name }.flatMap(parts))
+        return parts(repo.name).contains { part in
+            guard !others.contains(part) else { return false }
+            if part.count >= 3, said.contains(part) { return true }
+            guard part.count >= 2, part.contains(where: \.isNumber), part.contains(where: \.isLetter) else { return false }
+            // `8bit` said as "8-bit" or "8 bit": its number and its letters, as two words in a row.
+            let pieces = split(part)
+            return pieces.count == 2 && zip(said, said.dropFirst()).contains { $0 == pieces[0] && $1 == pieces[1] }
+        }
+    }
+
+    /// A name's parts as a person would say them: `sandpiper-8-bit` and `sandpiper-8bit` both have the part `8bit`.
+    static func parts(_ name: String) -> [String] {
+        var out: [String] = []
+        for token in tokens(name) {
+            if let last = out.last, last.allSatisfy(\.isNumber), token.allSatisfy(\.isLetter), token.count <= 4 {
+                out[out.count - 1] = last + token
+            } else {
+                out.append(token)
+            }
+        }
+        return out
+    }
+
+    /// A part with a number and letters, taken apart where one becomes the other: `8bit` is `8`, `bit`.
+    static func split(_ part: String) -> [String] {
+        var pieces: [String] = []
+        for character in part {
+            if let last = pieces.last, let end = last.last, end.isNumber == character.isNumber {
+                pieces[pieces.count - 1].append(character)
+            } else {
+                pieces.append(String(character))
+            }
+        }
+        return pieces
     }
 
     static func wanted(_ action: HFAction, _ repo: RepoID, _ visibility: HFVisibility?) -> String {
