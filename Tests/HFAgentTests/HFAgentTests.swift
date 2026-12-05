@@ -80,7 +80,7 @@ final class HFAgentTests: XCTestCase {
                       "`whoami`", "`show`", "`exists`", "`list`", "`search`", "`verify`",
                       "`create` makes a repository private unless `visibility` says `public`", "refused when the name is taken",
                       "leaves `._*` and `.DS_Store` out", "answers only after every file's hash on the hub matches the local file",
-                      "`card` commits README.md alone, on the commit it just read", "`download` is pinned to a full commit id",
+                      "`card` commits README.md alone, on the commit it just read", "a repository's model card is the README the hub holds", "`download` is pinned to a full commit id",
                       "a branch is refused with the commit it is at", "only when every file is whole",
                       "`mirror` copies `source` at a pinned `revision`", "runs its own code, ships pickle weights or states no license",
                       "when a hash differs after the copy", "run only when the person's own message asks for them", "Never call them to tidy up",

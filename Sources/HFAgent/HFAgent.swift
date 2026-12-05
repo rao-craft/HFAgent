@@ -74,7 +74,7 @@ public struct HFAgent: GraniteAgentPackage {
     public typealias Compute = Void
 
     public static let word = "hf"
-    public static let summary = "works with Hugging Face through the `hf` CLI under the person's own login, in any phase: it reads a repository's record with every file's size and hash, finds which owner a publish goes to, and creates, downloads, uploads, writes a card or mirrors, each read back from the hub by hash; it changes visibility, renames or deletes only on the person's own words."
+    public static let summary = "works with Hugging Face through the `hf` CLI under the person's own login, in any phase: it reads a repository's record with every file's size and hash, finds which owner a publish goes to, and creates, downloads, uploads, writes a model card (the README the hub holds) or mirrors, each read back from the hub by hash; it changes visibility, renames or deletes only on the person's own words."
     public static let fields = [
         "action": "what to do: `whoami`, `show`, `exists`, `list`, `search`, `verify` only look; `create`, `download`, `upload`, `card`, `mirror` change the hub or this Mac; `visibility`, `rename`, `delete` run only when the person's own message asks; left out, the phase of the turn chooses (the record, the route, or the check of what is on disk)",
         "repo": "the repository, as `owner/name` or a huggingface.co link; a bare name gets its owner from the routing; left out, the folder's own link or kept route is used",
@@ -116,7 +116,9 @@ public struct HFAgent: GraniteAgentPackage {
         only when the repository is the folder's own (its git remote, its card, where the folder went before) or \
         the person's own message names it, and otherwise is refused with the files it would write over and a free \
         name; \
-        `card` commits README.md alone, on the commit it just read, so no other file is written over; \
+        `card` commits README.md alone, on the commit it just read, so no other file is written over: a \
+        repository's model card is the README the hub holds, so an edit to the folder's copy changes nothing there \
+        until `card` sends it; \
         `download` is pinned to a full commit id in `revision` (a branch is refused with the commit it is at: call \
         again with that), and its folder takes the name in `into` only when every file is whole; \
         `mirror` copies `source` at a pinned `revision` into the owner's namespace under the name its siblings would \

@@ -1,6 +1,6 @@
 # craft-agent/1 · hf
 
-Works with Hugging Face through the `hf` CLI under the person's own login, in any phase: it reads a repository's record with every file's size and hash, finds which owner a publish goes to, and creates, downloads, uploads, writes a card or mirrors, each read back from the hub by hash; it changes visibility, renames or deletes only on the person's own words.
+Works with Hugging Face through the `hf` CLI under the person's own login, in any phase: it reads a repository's record with every file's size and hash, finds which owner a publish goes to, and creates, downloads, uploads, writes a model card (the README the hub holds) or mirrors, each read back from the hub by hash; it changes visibility, renames or deletes only on the person's own words.
 
 hf's copy of Craft's agent standard (`craft-agent/1`, Craft's `Schema/Agent.md`), written by
 `craft agents schema hf` from its record. Everything above **Changes** is written again each time; Changes is
