@@ -97,10 +97,10 @@ Setup: MacBook Pro M4 Max, macOS 27, Swift 6.4.2, `hf` 1.9.0 for the recorded fo
 
 *2026-12-05*: `HF_STAND` passed (6 tests). `HF_BUILD=1` passed (21 s with the build cached: a release
 build of the runner, `--describe` answering `hf` with its phases, what it requires, makes and keeps, a `whoami` and a
-record over the wire, and two refusals crossing with their kinds). `HF_LIVE=1` has not been run: it creates a
-private repository under the login of whoever runs it, uploads one small file, reads it back by hash and prints the
-line that deletes it. No write has been made to the real hub by any test of this agent, so every act is proven
-against the recorded formats and the stand-in only.
+record over the wire, and two refusals crossing with their kinds). `HF_LIVE=1` passed once (8 s): it created a
+private repository under the login of whoever ran it, uploaded one small file with a `._` file left out, read it
+back by SHA-256, verified the folder whole at the same commit, was refused a delete nobody asked for, and printed
+the line that deletes it. Every other act is proven against the recorded formats and the stand-in only.
 
 ### Read-only checks against the real hub
 
