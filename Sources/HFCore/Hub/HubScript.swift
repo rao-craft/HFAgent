@@ -2,8 +2,9 @@ import Foundation
 
 /// The one Python snippet the core runs, for what the `hf` CLI has no command for: a repository's record with every
 /// file's size and hash, whether a name is taken, an owner's repositories with their sizes, a card committed on its
-/// parent, a move, a visibility change, a read from outside (no login), the library's version, and a sign-in with a
-/// token that rides standard input.
+/// parent, a move, a visibility change, a read from outside (no login), the library's version, a sign-in with a
+/// token that rides standard input, and the packages installed beside the library that an update would leave without
+/// the version they require (`pins`, answered before the library is imported, since `setup` asks it where none may be).
 ///
 /// PIN: THE TEXT IS FIXED. What a call needs to say (a repository, a file, a message) is a JSON object on the
 /// snippet's standard input, read with `json.load`: no word a person or a model wrote is ever part of the code.
@@ -15,7 +16,7 @@ import Foundation
 /// says the token: every error's words have it replaced before they are printed.
 public enum HubScript {
     public static let text = #"""
-import json, sys
+import json, re, sys
 
 request = json.load(sys.stdin)
 
@@ -40,6 +41,48 @@ def refuse(error):
     print(json.dumps({"ok": False, "error": {"type": type(error).__name__, "status": status(error), "message": said(error)}}))
     sys.exit(0)
 
+
+def normal(name):
+    return re.sub(r"[-_.]+", "-", name or "").lower()
+
+
+def pins(least):
+    from importlib import metadata
+    try:
+        from packaging.requirements import Requirement
+        from packaging.version import Version
+    except ImportError:
+        from pip._vendor.packaging.requirements import Requirement
+        from pip._vendor.packaging.version import Version
+    seen, wants, now = set(), [], None
+    for dist in metadata.distributions():
+        name = dist.metadata["Name"]
+        if not name or normal(name) in seen:
+            continue
+        seen.add(normal(name))
+        if normal(name) == "huggingface-hub":
+            now = dist.version
+            continue
+        for text in dist.requires or []:
+            try:
+                wanted = Requirement(text)
+            except Exception:
+                continue
+            if normal(wanted.name) == "huggingface-hub" and (wanted.marker is None or wanted.marker.evaluate({"extra": ""})):
+                wants.append((name, dist.version, wanted))
+    if now is None:
+        return []
+    return [{"name": name, "version": version, "wants": wanted.name + str(wanted.specifier)} for name, version, wanted in wants
+            if wanted.specifier.contains(Version(now), prereleases=True) and not wanted.specifier.contains(Version(least), prereleases=True)]
+
+
+if request["op"] == "pins":
+    try:
+        answer(pins(request["least"]))
+    except SystemExit:
+        raise
+    except Exception as error:
+        refuse(error)
 
 try:
     import huggingface_hub

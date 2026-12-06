@@ -58,11 +58,13 @@ model may call it when a request is about the hub.
   login. No field of a call takes a token. With nobody signed in, `login` asks you to enter `HF_TOKEN` into the host
   (made at https://huggingface.co/settings/tokens, with the write scope), by name, in a field of its own, never the
   conversation; the host keeps it and hands it to the agent's calls, and `login` signs the CLI in with it on a
-  process's standard input, never on a command line, then reads back who is signed in. No answer, note or refusal says it back. `hf auth login` in a
+  process's standard input, never on a command line, then reads back who is signed in. A refused or read-only token
+  is asked for again the same way. No answer, note or refusal says it back. `hf auth login` in a
   terminal works as well.
 - **It sets up its own CLI.** With no `hf` on your PATH, or one too old, `setup` installs or updates it with
-  `pip install -U huggingface_hub` and reads back its version. A Python a package manager owns is refused with the
-  line for you to run instead.
+  `pip install -U huggingface_hub` and reads back its version. A Python a package manager owns, or one whose packages
+  need an older huggingface_hub (transformers 4.x), is left as it is, with the line for you to run instead; anything
+  pip says the install broke comes back with the line that puts it back.
 - **While a plan is written, it only looks.** In sourcing and strategizing an acting call is refused, and the refusal
   gives the plan step to write instead. `setup` and `login` change your Mac, so they wait for the work too.
 - **A time limit on every command.** A read gets 45 seconds, a small write two minutes, a transfer five minutes and a

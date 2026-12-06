@@ -83,8 +83,23 @@ public struct Hub: Sendable {
         return output
     }
 
+    /// The packages installed in the Python `setup` installs with whose own requirement on huggingface_hub takes the
+    /// version there now and not `least`: what an update in place to `least` or newer would leave without the version
+    /// they require. Read from each package's metadata by the snippet, run by that Python; none when no
+    /// huggingface_hub is installed there.
+    public func pinned(least: HFVersion) async throws -> [HFPin] {
+        let value = try await ask(["op": "pins", "least": least.description], doing: "reading what needs huggingface_hub", tool: .installer)
+        return (value as? [[String: Any]] ?? []).compactMap { line in
+            guard let name = line["name"] as? String, let version = line["version"] as? String, let wants = line["wants"] as? String else { return nil }
+            return HFPin(name: name, version: version, wants: wants)
+        }
+    }
+
     /// Where the `hf` a call would run is; nil when there is none on the PATH.
     public var cli: String? { runner.locate(.hf) }
+
+    /// Where the Python `setup` installs with is; nil when there is none.
+    public var installer: String? { runner.locate(.installer) }
 
     @discardableResult
     private func succeed(_ command: HFCommand, doing: String) async throws -> HFOutput {
@@ -227,10 +242,10 @@ public struct Hub: Sendable {
 
     /// One run of the snippet: the request on its standard input, its one line of JSON read. Throws `Failure` for what
     /// the library refused, and an `HFError` when the snippet itself could not run.
-    private func ask(_ request: [String: Any], doing: String, seconds: Double? = nil) async throws -> Any {
+    private func ask(_ request: [String: Any], doing: String, seconds: Double? = nil, tool: HFCommand.Tool = .python) async throws -> Any {
         let input = try JSONSerialization.data(withJSONObject: request, options: [.sortedKeys])
         // Run from `/`: with `-c`, Python looks for modules in the folder it is run in, and a project is not that.
-        let output = try await runner.run(HFCommand(.python, ["-c", HubScript.text], input: input, directory: "/", seconds: seconds ?? limits.look))
+        let output = try await runner.run(HFCommand(tool, ["-c", HubScript.text], input: input, directory: "/", seconds: seconds ?? limits.look))
         let line = output.out.split(separator: "\n").last { $0.hasPrefix("{") }.map(String.init) ?? ""
         guard let object = try? JSONSerialization.jsonObject(with: Data(line.utf8)) as? [String: Any], let ok = object["ok"] as? Bool else {
             let said = HubParse.plain(output.err + "\n" + output.out)

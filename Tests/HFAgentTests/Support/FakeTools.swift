@@ -26,7 +26,8 @@ enum FakeTools {
 
         """
 
-    /// The Python: pip, which writes the CLI beside it; and the snippet, which answers by the `op` its request names.
+    /// The Python: pip, which writes the CLI beside it; and the snippet, which answers by the `op` its request names
+    /// (`pins`, run before pip, with no package that needs an older library).
     static let python = """
         #!/bin/sh
         here=$(cd "$(dirname "$0")" && pwd)
@@ -41,6 +42,7 @@ enum FakeTools {
         request=$(cat)
         case "$request" in
           *'"op":"library"'*) echo '{"ok": true, "value": "1.9.0"}';;
+          *'"op":"pins"'*) echo '{"ok": true, "value": []}';;
           *'"op":"login"'*)
             case "$request" in
               *'"token":"hf_'*) echo mara > "$here/signed-in"; echo '{"ok": true, "value": {"user": "mara", "access": "write"}}';;

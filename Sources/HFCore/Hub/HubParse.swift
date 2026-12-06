@@ -110,6 +110,24 @@ public enum HubParse {
         return quoted.count >= 2 ? String(quoted[1]) : nil
     }
 
+    /// The packages pip said an install left without what they require, from the block it prints after an install it
+    /// still ends with status 0: `transformers 4.57.1 requires huggingface-hub<1.0,>=0.34.0, but you have
+    /// huggingface-hub 1.9.0 which is incompatible.`, or `… requires x, which is not installed.`
+    public static func conflicts(_ output: HFOutput) -> [HFPin] {
+        let said = plain(output.err) + "\n" + plain(output.out)
+        let pattern = #"^(\S+) (\S+) requires (.+?), (?:but you(?:'ll)? have \S+ \S+ which is incompatible|which is not installed)\.$"#
+        guard let expression = try? NSRegularExpression(pattern: pattern) else { return [] }
+        var found: [HFPin] = []
+        for line in said.split(separator: "\n").map({ $0.trimmingCharacters(in: .whitespaces) }) {
+            guard let match = expression.firstMatch(in: line, range: NSRange(line.startIndex..., in: line)), match.numberOfRanges == 4 else { continue }
+            let part = { (index: Int) in Range(match.range(at: index), in: line).map { String(line[$0]) } ?? "" }
+            let wants = part(3).split(separator: ";", maxSplits: 1).first.map { $0.trimmingCharacters(in: .whitespaces) } ?? part(3)
+            let pin = HFPin(name: part(1), version: part(2), wants: wants)
+            if !found.contains(pin) { found.append(pin) }
+        }
+        return found
+    }
+
     /// The first lines of a tool's words, short enough for a refusal.
     public static func clipped(_ text: String, to limit: Int = 400) -> String {
         let lines = text.split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty && !$0.hasPrefix("Usage:") && !$0.hasPrefix("Try '") }

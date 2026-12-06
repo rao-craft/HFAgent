@@ -21,9 +21,11 @@ final class SetupTests: XCTestCase {
         XCTAssertEqual(outcome.expected, [HFExpected(kind: .cli, name: "hf")])
         XCTAssertEqual(outcome.paths, ["/made/up/bin/hf"])
         let installer = world.hub.commands.filter { $0.tool == .installer }
-        XCTAssertEqual(installer.map(\.arguments), [["-m", "pip", "install", "-U", "huggingface_hub"]], "the line the device refusal names, by the Python that has the CLI")
-        XCTAssertEqual(installer.first?.seconds, HFLimits.standard.transfer)
-        XCTAssertEqual(installer.first?.directory, "/", "no project folder can stand in for pip")
+        XCTAssertEqual(installer.map { $0.arguments.first }, ["-c", "-m"], "what needs the library is read before pip runs")
+        XCTAssertEqual(pip(world).map(\.arguments), [["-m", "pip", "install", "-U", "huggingface_hub"]], "the line the device refusal names, by the Python that has the CLI")
+        XCTAssertEqual(pip(world).first?.seconds, HFLimits.standard.transfer)
+        XCTAssertEqual(installer.map(\.directory), ["/", "/"], "no project folder can stand in for pip or the snippet")
+        XCTAssertEqual(outcome.problems, [], "pip said nothing conflicts")
         XCTAssertEqual(world.hub.typed, ["version"], "read back by its version")
         XCTAssertEqual(world.hub.asked, ["library"], "and its library imports")
         XCTAssertTrue(outcome.notes.joined().contains("Call `login` if nobody is signed in"))
@@ -50,7 +52,43 @@ final class SetupTests: XCTestCase {
         broken.hub.noLibrary = true
         let mended = try await broken.run.perform(request(.setup))
         XCTAssertEqual(mended.made.first?.state, .rewritten)
-        XCTAssertEqual(broken.hub.commands.filter { $0.tool == .installer }.count, 1)
+        XCTAssertEqual(pip(broken).count, 1)
+    }
+
+    func testSetupLeavesAPythonWhosePackagesNeedAnOlderLibraryAsItIs() async throws {
+        let world = World()
+        world.hub.version = "0.36.0"
+        world.hub.pinned = [["name": "kelp-tools", "version": "4.57.1", "wants": "huggingface-hub<1.0,>=0.34.0"]]
+        let error = await refusal(try await world.run.perform(request(.setup)))
+        XCTAssertEqual(error.kind, .device)
+        XCTAssertTrue(error.description.contains("would break packages installed beside it: kelp-tools 4.57.1 requires huggingface-hub<1.0,>=0.34.0"), error.description)
+        XCTAssertTrue(error.description.contains("in /made/up/bin/python3"), "the Python it would have changed")
+        XCTAssertTrue(error.description.contains("pipx install huggingface_hub"), "the CLI apart from them")
+        XCTAssertTrue(error.description.contains("Nothing was installed"))
+        XCTAssertEqual(pip(world), [], "pip never ran")
+        XCTAssertEqual(world.hub.version, "0.36.0")
+    }
+
+    func testWhatPipSaysAnInstallBrokeIsAProblemWithTheLineThatPutsItBack() async throws {
+        let world = World()
+        world.hub.version = "0.36.0"
+        world.hub.pip = .conflicting
+        let outcome = try await world.run.perform(request(.setup))
+        XCTAssertEqual(outcome.version, "1.9.0", "the CLI is installed and read back")
+        XCTAssertEqual(outcome.problems.map(\.kind), ["conflict", "conflict"])
+        let kelp = try XCTUnwrap(outcome.problems.first?.text)
+        XCTAssertTrue(kelp.contains("kelp-tools 4.57.1, installed in /made/up/bin/python3, requires huggingface-hub<1.0,>=0.34.0"), kelp)
+        XCTAssertTrue(kelp.contains("`/made/up/bin/python3 -m pip install 'huggingface-hub<1.0,>=0.34.0'`"), "the line that puts it back")
+        XCTAssertTrue(kelp.contains("pipx install huggingface_hub"), "or the CLI apart")
+        XCTAssertTrue(outcome.problems.last?.text.contains("tide-kit 0.2.0, installed in /made/up/bin/python3, requires hf-xet,") ?? false, "its markers left out")
+
+        let mute = World()
+        mute.hub.hangs = ["version"]
+        mute.hub.pip = .conflicting
+        let after = await refusal(try await mute.run.perform(request(.setup)))
+        XCTAssertEqual(after.kind, .device)
+        XCTAssertTrue(after.description.contains("did not answer its version after the install"), after.description)
+        XCTAssertTrue(after.description.contains("pip also says the install left kelp-tools 4.57.1 without huggingface-hub<1.0,>=0.34.0"), "a refusal after the install says it too")
     }
 
     func testSetupRefusalsSayWhatThePersonDoes() async throws {
@@ -125,8 +163,10 @@ final class SetupTests: XCTestCase {
         let world = World()
         let outcome = try await world.run.perform(request(.login))
         XCTAssertEqual(outcome.user, "mara")
-        XCTAssertNil(outcome.asked)
+        XCTAssertEqual(outcome.asked, HFSecret.token, "a field for a token, to sign in as someone else")
         XCTAssertTrue(outcome.notes.joined().contains("mara is signed in already"))
+        XCTAssertTrue(outcome.notes.joined().contains("only to sign in as someone else"))
+        XCTAssertTrue(outcome.notes.joined().contains("Never ask for the token in the conversation"))
         XCTAssertTrue(world.hub.asked.isEmpty)
     }
 
@@ -147,6 +187,8 @@ final class SetupTests: XCTestCase {
         let read = try await reader.run.perform(request(.login, token: Self.token))
         XCTAssertEqual(read.problems.map(\.kind), ["access"])
         XCTAssertTrue(read.problems.first?.text.contains("write scope") ?? false)
+        XCTAssertEqual(read.asked, HFSecret.token, "the answer asks for a token with the write scope in place of the one held")
+        XCTAssertFalse(said(read).contains(Self.token))
 
         let shadowed = World()
         shadowed.hub.tokens[Self.token] = ("mara", "write")
@@ -154,6 +196,7 @@ final class SetupTests: XCTestCase {
         let ahead = try await shadowed.run.perform(request(.login, token: Self.token))
         XCTAssertEqual(ahead.user, "pelican", "the read back is what every call will run as")
         XCTAssertEqual(ahead.problems.map(\.kind), ["environment"])
+        XCTAssertNil(ahead.asked, "a write token signed in: nothing to ask for")
 
         let fine = World()
         fine.hub.tokens[Self.token] = ("pelican", "fineGrained")
@@ -201,6 +244,9 @@ final class SetupTests: XCTestCase {
         }
         XCTAssertEqual(token?.withheld("it said \(Self.token)."), "it said [secret HF_TOKEN].")
     }
+
+    /// The pip runs, less the snippet the installer's Python runs before them.
+    func pip(_ world: World) -> [HFCommand] { world.hub.commands.filter { $0.tool == .installer && $0.arguments.first == "-m" } }
 
     /// Everything an outcome says in words.
     func said(_ outcome: HFOutcome) -> String {

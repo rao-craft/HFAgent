@@ -42,6 +42,9 @@ final class FakeHub: HFRunning, @unchecked Sendable {
         case externallyManaged
         /// Cannot reach the package index.
         case offline
+        /// Installs `hf` 1.9.0 as `installs` does, then says a package beside it requires an older one, and still
+        /// ends with status 0, as pip does.
+        case conflicting
     }
 
     private let lock = NSLock()
@@ -81,6 +84,9 @@ final class FakeHub: HFRunning, @unchecked Sendable {
     var environmentUser: String?
     /// A sign-in that fails with words that say the token, as a careless library might.
     var loginEchoes = false
+    /// What the snippet's `pins` answers, run by the installer's Python: the packages beside the library that require
+    /// an older one.
+    var pinned: [[String: String]] = []
 
     static let lfs: Set<String> = ["safetensors", "bin", "gguf", "parquet", "pt", "pkl", "npz", "onnx"]
     static let attributes = Data("*.safetensors filter=lfs diff=lfs merge=lfs -text\n".utf8)
@@ -142,7 +148,7 @@ final class FakeHub: HFRunning, @unchecked Sendable {
     func run(_ command: HFCommand) async throws -> HFOutput {
         if command.tool == .installer {
             lock.withLock { ran.append(command) }
-            return lock.withLock { installer(command.arguments) }
+            return lock.withLock { command.arguments.first == "-c" ? pins(command) : installer(command.arguments) }
         }
         if noCLI { throw HFError.noCLI }
         let said = command.tool == .hf ? command.arguments.prefix(2).filter { !$0.hasPrefix("-") && !$0.contains("/") }.joined(separator: " ")
@@ -283,6 +289,12 @@ final class FakeHub: HFRunning, @unchecked Sendable {
                             err: "  WARNING: The scripts hf, huggingface-cli and tiny-agents are installed in '\(folder)' which is not on PATH.\n  Consider adding this directory to PATH or, if you prefer to suppress this warning, use --no-warn-script-location.\n")
         case .elsewhere:
             return HFOutput(out: collected + "Successfully installed huggingface_hub-1.9.0\n")
+        case .conflicting:
+            noCLI = false
+            noLibrary = false
+            version = "1.9.0"
+            return HFOutput(out: collected + "Installing collected packages: huggingface_hub\n  Attempting uninstall: huggingface_hub\n    Found existing installation: huggingface_hub 0.36.0\n    Uninstalling huggingface_hub-0.36.0:\n      Successfully uninstalled huggingface_hub-0.36.0\nSuccessfully installed huggingface_hub-1.9.0\n",
+                            err: "ERROR: pip's dependency resolver does not currently take into account all the packages that are installed. This behaviour is the source of the following dependency conflicts.\nkelp-tools 4.57.1 requires huggingface-hub<1.0,>=0.34.0, but you have huggingface-hub 1.9.0 which is incompatible.\ntide-kit 0.2.0 requires hf-xet; platform_machine == \"arm64\", which is not installed.\n")
         case .externallyManaged:
             return HFOutput(status: 1, err: """
                 error: externally-managed-environment
@@ -304,6 +316,16 @@ final class FakeHub: HFRunning, @unchecked Sendable {
 
                 """)
         }
+    }
+
+    /// The snippet run by the installer's Python: only `pins`, which it answers before it imports the library.
+    private func pins(_ command: HFCommand) -> HFOutput {
+        guard command.arguments == ["-c", HubScript.text], command.directory == "/",
+              let request = command.input.flatMap({ try? JSONSerialization.jsonObject(with: $0) }) as? [String: Any], request["op"] as? String == "pins",
+              request["least"] as? String == HFVersion.largeUpload.description else {
+            return HFOutput(status: 1, err: "the fake hub's installer runs only the snippet's `pins`, from /, with the least version on standard input\n")
+        }
+        return answered(pinned)
     }
 
     // MARK: The snippet

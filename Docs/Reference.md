@@ -99,13 +99,15 @@ strategizing each is refused as `call` with the plan step, as every act is.
 
 | Action | What it does | Refused when |
 |---|---|---|
-| `setup` | reads what this Mac has: the `hf` on the PATH, the version it answers, whether its Python imports the hub library. When all three hold and the version is 1.0.0 or newer, it installs nothing (`made`: a `cli` item, `unchanged`). Otherwise it runs `pip install -U huggingface_hub` by the Python the `hf` on the PATH runs under, else the `python3` on the PATH, and reads all three back: a `cli` item `written` (there was none) or `rewritten`, with the `hf` it found as its `path`, and `version` | pip refuses a Python a package manager owns (`device`, with `brew install huggingface-cli` and `pipx install huggingface_hub`); pip cannot reach the package index (`reach`); pip put `hf` in a folder that is not on the PATH (`device`, with the folder and the line that adds it); the `hf` on the PATH is still too old, or its library still does not import (`device`) |
-| `login` | with `HF_TOKEN` held: asks the hub whom the token signs in and what it may do, signs the CLI in with the library's own login (the function `hf auth login --token` calls), the token on the snippet's standard input, then reads back `hf auth whoami`: `user`, `orgs` and `access` (`read`, `write` or `fineGrained`). With none held: who is signed in, or, when nobody is, an answer whose `interactions` ask the person to enter `HF_TOKEN` | the CLI does not keep the login (`reach`) |
+| `setup` | reads what this Mac has: the `hf` on the PATH, the version it answers, whether its Python imports the hub library. When all three hold and the version is 1.0.0 or newer, it installs nothing (`made`: a `cli` item, `unchanged`). Otherwise it runs `pip install -U huggingface_hub` by the Python the `hf` on the PATH runs under, else the `python3` on the PATH, and reads all three back: a `cli` item `written` (there was none) or `rewritten`, with the `hf` it found as its `path`, and `version`. Each package pip says the install left without what it requires is a problem of kind `conflict`, with the line that puts it back and `pipx install huggingface_hub` | packages installed in that Python take the huggingface_hub there now and not 1.0.0 (transformers 4.x requires `huggingface-hub<1.0`): nothing is installed (`device`, naming each, with `pipx install huggingface_hub` and `brew install huggingface-cli`); pip refuses a Python a package manager owns (`device`, with `brew install huggingface-cli` and `pipx install huggingface_hub`); pip cannot reach the package index (`reach`); pip put `hf` in a folder that is not on the PATH (`device`, with the folder and the line that adds it); the `hf` on the PATH is still too old, or its library still does not import (`device`) |
+| `login` | with `HF_TOKEN` held: asks the hub whom the token signs in and what it may do, signs the CLI in with the library's own login (the function `hf auth login --token` calls), the token on the snippet's standard input, then reads back `hf auth whoami`: `user`, `orgs` and `access` (`read`, `write` or `fineGrained`). With none held: who is signed in, with `interactions` that offer a field for `HF_TOKEN` to sign in as someone else, or, when nobody is, an answer whose `interactions` ask the person to enter it | the CLI does not keep the login (`reach`) |
 
 A token the hub will not take (invalid, revoked, an organization's) is no refusal: the answer asks for a new one, and a
-problem of kind `token` says the one held was refused. A token with the read scope signs in, and a problem of kind
-`access` says the acts will be refused. When `hf auth whoami` answers someone else than the token signed in (an
-`HF_TOKEN` in the environment the agent was started in comes first), a problem of kind `environment` says so.
+problem of kind `token` says the one held was refused. A token with the read scope signs in, a problem of kind
+`access` says the acts will be refused, and the answer asks for one with the write scope. Every answer that wants a
+token asks for it, so a host shows the field even when it holds one: it is asked for again only when it failed.
+When `hf auth whoami` answers someone else than the token signed in (an `HF_TOKEN` in the environment the agent was
+started in comes first), a problem of kind `environment` says so.
 
 Acts on the hub. Each runs `hf auth whoami` first, and answers `made`, `expected` and `problems`.
 
@@ -236,7 +238,9 @@ Foundation's listing hides `._*` files and they would never be reported.
   Nothing is tried twice.
 - **Commands.** `hf auth whoami`, `hf version`, `hf repos create`, `hf repos delete`, `hf upload`,
   `hf upload-large-folder` (a folder of 5 GB or 1,000 files and more) and `hf download`, each with `--repo-type`; and
-  for `setup`, `<python> -m pip install -U huggingface_hub`, given 300 s.
+  for `setup`, `<python> -m pip install -U huggingface_hub`, given 300 s, after the snippet's `pins` run by that same
+  Python: each installed package's own requirement on `huggingface-hub`, read from its metadata before the library is
+  imported, since there may be none.
 - **Python for what `hf` has no stable command for.** A repository's record with every file's size and hash,
   whether a name is there, the lists with sizes, a card on a parent commit, a move, a visibility change, the library's
   version and the sign-in go through one fixed snippet (`HubScript`) and the `huggingface_hub` library the CLI ships with, run by the Python `hf` itself

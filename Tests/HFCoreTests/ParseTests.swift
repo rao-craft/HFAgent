@@ -108,6 +108,20 @@ final class ParseTests: XCTestCase {
         XCTAssertEqual(other.kind, .device)
         XCTAssertTrue(other.description.contains("Permission denied"))
 
+        // pip's block after an install it still ends with status 0, as pip 25 prints it.
+        let conflicted = HFOutput(out: "Successfully installed huggingface_hub-1.9.0\n", err: """
+            ERROR: pip's dependency resolver does not currently take into account all the packages that are installed. This behaviour is the source of the following dependency conflicts.
+            kelp-tools 4.57.1 requires huggingface-hub<1.0,>=0.34.0, but you have huggingface-hub 1.9.0 which is incompatible.
+            gull-kit 0.9.0 requires fsspec<=2025.3.0, but you'll have fsspec 2025.9.0 which is incompatible.
+            tide-kit 0.2.0 requires hf-xet; platform_machine == "arm64", which is not installed.
+
+            """)
+        XCTAssertEqual(HubParse.conflicts(conflicted), [HFPin(name: "kelp-tools", version: "4.57.1", wants: "huggingface-hub<1.0,>=0.34.0"),
+                                                       HFPin(name: "gull-kit", version: "0.9.0", wants: "fsspec<=2025.3.0"),
+                                                       HFPin(name: "tide-kit", version: "0.2.0", wants: "hf-xet")])
+        XCTAssertEqual(HubParse.conflicts(conflicted).first?.putBack(python: "/made/up/bin/python3"), "/made/up/bin/python3 -m pip install 'huggingface-hub<1.0,>=0.34.0'")
+        XCTAssertEqual(HubParse.conflicts(HFOutput(out: "Successfully installed huggingface_hub-1.9.0\n")), [])
+
         let warned = HFOutput(out: "Successfully installed huggingface_hub-1.9.0\n", err: "  WARNING: The script hf is installed in '/Users/mara/Library/Python/3.9/bin' which is not on PATH.\n  Consider adding this directory to PATH or, if you prefer to suppress this warning, use --no-warn-script-location.\n")
         XCTAssertEqual(HubParse.offPath(warned), "/Users/mara/Library/Python/3.9/bin")
         XCTAssertNil(HubParse.offPath(HFOutput(out: "Successfully installed huggingface_hub-1.9.0\n")))
@@ -141,5 +155,38 @@ final class ParseTests: XCTestCase {
         try input.fileHandleForWriting.close()
         process.waitUntilExit()
         XCTAssertEqual(process.terminationStatus, 0)
+    }
+
+    /// The snippet's `pins`, run by a real Python 3.9 over packages a test wrote: a package whose requirement on the
+    /// library takes the version installed and not 1.0.0 is named, one that takes both is not, and an extra's is not.
+    func testThePinsAreReadFromEachInstalledPackagesOwnRequirement() throws {
+        let python = "/usr/bin/python3"
+        try XCTSkipUnless(FileManager.default.isExecutableFile(atPath: python), "no /usr/bin/python3")
+        let scratch = Scratch()
+        scratch.write("site/huggingface_hub-0.36.0.dist-info/METADATA", "Metadata-Version: 2.1\nName: huggingface_hub\nVersion: 0.36.0\n")
+        scratch.write("site/kelp_tools-4.57.1.dist-info/METADATA",
+                      "Metadata-Version: 2.1\nName: kelp-tools\nVersion: 4.57.1\nRequires-Dist: huggingface-hub<1.0,>=0.34.0\nRequires-Dist: huggingface-hub<0.5; extra == \"old\"\n")
+        scratch.write("site/tide_kit-2.0.0.dist-info/METADATA", "Metadata-Version: 2.1\nName: tide-kit\nVersion: 2.0.0\nRequires-Dist: huggingface_hub<2.0,>=0.30\n")
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: python)
+        // `-s`: no folder of the person's own packages; the test's folder comes first on the path.
+        process.arguments = ["-s", "-c", HubScript.text]
+        process.environment = ["PATH": "/usr/bin:/bin", "PYTHONPATH": scratch.url("site").path]
+        process.currentDirectoryURL = URL(fileURLWithPath: "/")
+        let input = Pipe(), output = Pipe()
+        process.standardInput = input
+        process.standardOutput = output
+        process.standardError = Pipe()
+        try process.run()
+        input.fileHandleForWriting.write(Data(#"{"op": "pins", "least": "1.0.0"}"#.utf8))
+        try input.fileHandleForWriting.close()
+        let printed = output.fileHandleForReading.readDataToEndOfFile()
+        process.waitUntilExit()
+        let answer = try XCTUnwrap(JSONSerialization.jsonObject(with: printed) as? [String: Any], String(decoding: printed, as: UTF8.self))
+        XCTAssertEqual(answer["ok"] as? Bool, true, "\(answer)")
+        let pins = try XCTUnwrap(answer["value"] as? [[String: String]])
+        XCTAssertTrue(pins.contains(["name": "kelp-tools", "version": "4.57.1", "wants": "huggingface-hub<1.0,>=0.34.0"]), "\(pins)")
+        XCTAssertFalse(pins.contains { $0["name"] == "tide-kit" }, "it takes 1.0.0")
+        XCTAssertEqual(pins.filter { $0["name"] == "kelp-tools" }.count, 1, "an extra's requirement is not the package's")
     }
 }

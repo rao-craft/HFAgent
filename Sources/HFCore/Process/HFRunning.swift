@@ -27,7 +27,7 @@ public struct HFCommand: Sendable, Equatable {
         switch tool {
         case .hf: return (["hf"] + arguments.prefix(2).filter { !$0.hasPrefix("-") }).joined(separator: " ")
         case .python: return "python3 (huggingface_hub)"
-        case .installer: return (["python3"] + arguments.prefix(3)).joined(separator: " ")
+        case .installer: return arguments.first == "-c" ? "python3 (installed packages)" : (["python3"] + arguments.prefix(3)).joined(separator: " ")
         }
     }
 }
