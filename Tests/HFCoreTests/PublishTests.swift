@@ -6,12 +6,14 @@ final class PublishTests: XCTestCase {
     // MARK: Before any act
 
     func testEveryActAsksWhoIsSignedInFirstAndIsRefusedWhenNobodyIs() async throws {
-        for action in HFAction.allCases where action.acts {
+        // `setup` and `login` make the CLI ready, so they ask no one first (SetupTests).
+        for action in HFAction.allCases where action.acts && !action.readies {
             let world = World()
             world.hub.user = nil
             let error = await refusal(try await world.run.perform(HFRequest(action: action, repo: "tidewater/kelp", path: "out", directory: world.scratch.root.path, moment: .craft)))
             XCTAssertEqual(error.kind, .reach, "\(action)")
             XCTAssertTrue(error.description.contains("hf auth login"))
+            XCTAssertTrue(error.description.contains("Call `login`"), "the agent can sign in itself: \(error.description)")
             XCTAssertEqual(world.hub.typed, ["auth whoami"], "\(action) went on after nobody was signed in")
             XCTAssertTrue(world.hub.asked.isEmpty)
         }
@@ -32,6 +34,7 @@ final class PublishTests: XCTestCase {
         let error = await refusal(try await world.run.perform(HFRequest(action: .whoami)))
         XCTAssertEqual(error.kind, .device)
         XCTAssertTrue(error.description.contains("pip install -U huggingface_hub"))
+        XCTAssertTrue(error.description.contains("Call `setup`"), "the agent can install it itself: \(error.description)")
     }
 
     func testEveryCommandHasATimeLimitAndNoneCarriesAToken() async throws {

@@ -17,7 +17,7 @@ let package = Package(
         .library(name: "HFCore", targets: ["HFCore"]),
     ],
     dependencies: [
-        .package(url: "https://github.com/riteshpakala/Granite.git", branch: "main"),
+        .package(url: "https://github.com/riteshpakala/Granite.git", revision: "e815472ff6036bfa5f523f3de76c33b6c16a060e"),
     ],
     targets: [
         // The machinery, extractable on its own: owner routing, the commands, their outputs read, hashing, the actions.

@@ -39,7 +39,7 @@ public enum HubParse {
             if fields["user"] == nil, let first = lines.first, RepoID.isName(first) { fields["user"] = first }
         }
         guard let user = fields["user"], RepoID.isName(user) else {
-            throw HFError.reach("`hf auth whoami` answered something that names nobody (\(clipped(said))). Run it in a terminal; if nobody is signed in, `hf auth login`.")
+            throw HFError.reach("`hf auth whoami` answered something that names nobody (\(clipped(said))). Run it in a terminal; if nobody is signed in, call `login`.")
         }
         return HFAccount(user: user, orgs: orgs(fields["orgs"]))
     }
@@ -69,7 +69,7 @@ public enum HubParse {
             return .notSignedIn
         }
         if has("no such command") {
-            return .device("This Mac's `hf` does not know `\(doing)` (\(clipped(said, to: 160))). Update it with `pip install -U huggingface_hub`, then call again.")
+            return .device("This Mac's `hf` does not know `\(doing)` (\(clipped(said, to: 160))). Call `setup` to update it (`pip install -U huggingface_hub`, or the person runs that in a terminal), then call again.")
         }
         if type == "ModuleNotFoundError" || type == "ImportError" || has("no module named") {
             return .noLibrary("python3", said: clipped(said, to: 160))
@@ -80,6 +80,34 @@ public enum HubParse {
             return .reach("The hub is out of reach from this Mac (`\(doing)`: \(clipped(said, to: 200))). Call again when it is online.")
         }
         return .call("`\(doing)` was refused: \(clipped(said)). Correct the call as it says, then call again.")
+    }
+
+    /// Why pip did not install the CLI, as the refusal it is: `reach` when the package index was out of reach, `device`
+    /// for everything this Mac must change (a Python a package manager owns, no pip, anything else pip said).
+    public static func installRefusal(_ output: HFOutput) -> HFError {
+        let said = plain(output.err) + "\n" + plain(output.out)
+        let lower = said.lowercased()
+        func has(_ words: String...) -> Bool { words.contains { lower.contains($0) } }
+        let instead = "The person installs the CLI in a terminal (`brew install huggingface-cli`, or `pipx install huggingface_hub`), then call `setup` again to read it back."
+        if has("externally-managed-environment", "externally managed") {
+            return .device("pip would not install into this Python: a package manager owns it (externally-managed-environment). \(instead)")
+        }
+        if has("no module named pip") {
+            return .device("This Python has no pip to install the CLI with. \(instead)")
+        }
+        if has("max retries", "connection error", "connectionerror", "failed to establish", "name resolution", "nodename nor servname",
+               "network is unreachable", "timed out", "temporary failure") {
+            return .reach("pip could not reach the package index (\(clipped(said, to: 200))). Call `setup` again when this Mac is online.")
+        }
+        return .device("pip could not install huggingface_hub (\(clipped(said, to: 300))). \(instead)")
+    }
+
+    /// The folder pip put the CLI in when it warns that folder is not on the PATH.
+    public static func offPath(_ output: HFOutput) -> String? {
+        let said = plain(output.err) + "\n" + plain(output.out)
+        guard let range = said.range(of: #"installed in '[^']+' which is not on PATH"#, options: .regularExpression) else { return nil }
+        let quoted = said[range].split(separator: "'", omittingEmptySubsequences: false)
+        return quoted.count >= 2 ? String(quoted[1]) : nil
     }
 
     /// The first lines of a tool's words, short enough for a refusal.

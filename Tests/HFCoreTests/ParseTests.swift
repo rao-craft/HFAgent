@@ -95,15 +95,38 @@ final class ParseTests: XCTestCase {
         XCTAssertEqual(RepoID(owner: "tidewater", name: "tide-tables", type: .dataset).url, "https://huggingface.co/datasets/tidewater/tide-tables")
     }
 
+    func testPipsWordsAreReadAsTheRefusalTheyAre() {
+        let managed = HubParse.installRefusal(HFOutput(status: 1, err: "error: externally-managed-environment\n\n× This environment is externally managed\n╰─> To install Python packages system-wide, try brew install\n    xyz, where xyz is the package you are trying to\n    install.\n"))
+        XCTAssertEqual(managed.kind, .device)
+        XCTAssertTrue(managed.description.contains("pipx install huggingface_hub"))
+        let offline = HubParse.installRefusal(HFOutput(status: 1, err: "WARNING: Retrying (Retry(total=4)) after connection broken by 'NewConnectionError(': Failed to establish a new connection: [Errno 8] nodename nor servname provided, or not known')': /simple/huggingface-hub/\nERROR: No matching distribution found for huggingface_hub\n"))
+        XCTAssertEqual(offline.kind, .reach)
+        let noPip = HubParse.installRefusal(HFOutput(status: 1, err: "/usr/local/bin/python3: No module named pip\n"))
+        XCTAssertEqual(noPip.kind, .device)
+        XCTAssertTrue(noPip.description.contains("no pip"))
+        let other = HubParse.installRefusal(HFOutput(status: 1, err: "ERROR: Could not install packages due to an OSError: [Errno 13] Permission denied: '/opt/site-packages/huggingface_hub'\n"))
+        XCTAssertEqual(other.kind, .device)
+        XCTAssertTrue(other.description.contains("Permission denied"))
+
+        let warned = HFOutput(out: "Successfully installed huggingface_hub-1.9.0\n", err: "  WARNING: The script hf is installed in '/Users/mara/Library/Python/3.9/bin' which is not on PATH.\n  Consider adding this directory to PATH or, if you prefer to suppress this warning, use --no-warn-script-location.\n")
+        XCTAssertEqual(HubParse.offPath(warned), "/Users/mara/Library/Python/3.9/bin")
+        XCTAssertNil(HubParse.offPath(HFOutput(out: "Successfully installed huggingface_hub-1.9.0\n")))
+    }
+
     func testTheSnippetIsFixedTextThatReadsItsRequestFromStandardInput() throws {
         XCTAssertTrue(HubScript.text.contains("json.load(sys.stdin)"))
         XCTAssertFalse(HubScript.text.contains("\\("), "nothing is interpolated into the snippet")
-        for word in ["HF_TOKEN", "HF_HOME", "HF_ENDPOINT", "get_token", "os.environ", "login("] {
+        for word in ["HF_HOME", "HF_ENDPOINT", "get_token", "os.environ", "getpass", "print(request"] {
             XCTAssertFalse(HubScript.text.contains(word), "the snippet names \(word)")
         }
-        // The one call that names a token says `False`: the read from outside, signed in as nobody.
-        XCTAssertEqual(HubScript.text.components(separatedBy: "token=").count - 1, 1)
-        XCTAssertTrue(HubScript.text.contains("token=False"))
+        // A token is read from the request alone (the sign-in), or is `False` (the read from outside, signed in as
+        // nobody); `HF_TOKEN` is only the name it is withheld as.
+        let given = HubScript.text.components(separatedBy: "token=").dropFirst().map { $0.hasPrefix(#"request["token"]"#) ? "the request" : String($0.prefix(5)) }
+        XCTAssertEqual(given, ["False", "the request", "the request"])
+        XCTAssertEqual(HubScript.text.components(separatedBy: "HF_TOKEN").count - 1, 1)
+        XCTAssertTrue(HubScript.text.contains(#"words.replace(request["token"], "[secret HF_TOKEN]")"#))
+        XCTAssertTrue(HubScript.text.contains("huggingface_hub.login(token=request[\"token\"], add_to_git_credential=False)"),
+                      "the function `hf auth login --token` calls, never a git credential")
         // It is Python a 3.9 compiles, when this Mac has one where macOS puts it.
         let python = "/usr/bin/python3"
         try XCTSkipUnless(FileManager.default.isExecutableFile(atPath: python), "no /usr/bin/python3")

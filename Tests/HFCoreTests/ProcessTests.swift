@@ -39,6 +39,54 @@ final class ProcessTests: XCTestCase {
         XCTAssertEqual(try HFTools.locate(environment: flagged).python, own.path)
     }
 
+    func testTheInstallerIsFoundWithNoCLIAndIsTheCLIsOwnPythonWhenThereIsOne() throws {
+        let scratch = Scratch()
+        let bare = tools(["python3": "#!/bin/sh\necho python3 \"$@\"\n"], in: scratch)
+        XCTAssertEqual(try HFTools.installer(environment: bare), scratch.url("bin/python3").path, "no `hf` is needed to install one")
+        let runner = ProcessRunner(environment: bare)
+        XCTAssertNil(runner.locate(.hf))
+        XCTAssertEqual(runner.locate(.installer), scratch.url("bin/python3").path)
+        let own = scratch.write("venv/bin/python3.12", "#!/bin/sh\ncat\n")
+        chmod(own.path, 0o755)
+        let withCLI = tools(["hf": "#!\(own.path)\nimport sys\n"], in: scratch)
+        XCTAssertEqual(try HFTools.installer(environment: withCLI), own.path, "an update lands where the CLI reads its library")
+        XCTAssertEqual(ProcessRunner(environment: withCLI).locate(.hf), scratch.url("bin/hf").path)
+        XCTAssertThrowsError(try HFTools.installer(environment: ["PATH": scratch.folder("empty").path])) { error in
+            XCTAssertEqual((error as? HFError)?.kind, .device)
+            XCTAssertTrue((error as? HFError)?.description.contains("No `python3`") ?? false)
+        }
+    }
+
+    func testPipRunsAsTheInstallerWithItsLineAsArguments() async throws {
+        let scratch = Scratch()
+        let environment = tools(["python3": "#!/bin/sh\necho \"args=$*\"\n"], in: scratch)
+        let output = try await Hub(runner: ProcessRunner(environment: environment)).install()
+        XCTAssertEqual(output.out, "args=-m pip install -U huggingface_hub\n")
+    }
+
+    /// The sign-in, run for real: the token reaches the snippet's Python on its standard input, and nowhere else.
+    func testATokenRidesStandardInputNeverAnArgumentOrTheEnvironment() async throws {
+        let scratch = Scratch()
+        let token = "hf_MadeUpTokenForTheTestsOnly0123456789"
+        let seen = scratch.url("seen").path
+        let python = """
+            #!/bin/sh
+            printf '%s\n' "$@" > "\(seen).args"
+            echo "token=${HF_TOKEN+set}" > "\(seen).env"
+            cat > "\(seen).in"
+            echo '{"ok": true, "value": {"user": "mara", "access": "write"}}'
+
+            """
+        let environment = tools(["hf": "#!/bin/sh\necho hf\n", "python3": python], in: scratch)
+        let signed = try await Hub(runner: ProcessRunner(environment: environment)).login(try XCTUnwrap(HFToken(token)))
+        XCTAssertEqual(signed, .signedIn(user: "mara", access: "write"))
+        XCTAssertFalse(try String(contentsOfFile: seen + ".args", encoding: .utf8).contains(token), "never an argument")
+        XCTAssertEqual(try String(contentsOfFile: seen + ".env", encoding: .utf8), "token=\n", "never the environment")
+        let fed = try String(contentsOfFile: seen + ".in", encoding: .utf8)
+        XCTAssertTrue(fed.contains(token), "the request on standard input holds it")
+        XCTAssertTrue(fed.contains("\"op\":\"login\""))
+    }
+
     func testTheEnvironmentReachesTheToolAsItIsAndTheLoginIsNeverTouched() async throws {
         let scratch = Scratch()
         let script = "#!/bin/sh\necho \"home=${HF_HOME-unset} endpoint=${HF_ENDPOINT-unset} token=${HF_TOKEN+set} bars=${HF_HUB_DISABLE_PROGRESS_BARS-unset} args=$*\"\n"

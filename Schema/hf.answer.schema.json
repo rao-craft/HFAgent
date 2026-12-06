@@ -15,7 +15,8 @@
             "enum" : [
               "repo",
               "file",
-              "download"
+              "download",
+              "cli"
             ],
             "type" : "string"
           },
@@ -38,7 +39,8 @@
             "enum" : [
               "repo",
               "file",
-              "download"
+              "download",
+              "cli"
             ],
             "type" : "string"
           },

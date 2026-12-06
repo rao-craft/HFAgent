@@ -4,7 +4,7 @@
   "description" : "Every field a call to hf may give; `directory` is Craft's, never the model's.",
   "properties" : {
     "action" : {
-      "description" : "what to do: `whoami`, `show`, `exists`, `list`, `search`, `verify` only look; `create`, `download`, `upload`, `card`, `mirror` change the hub or this Mac; `visibility`, `rename`, `delete` run only when the person's own message asks; left out, the phase of the turn chooses (the record, the route, or the check of what is on disk)",
+      "description" : "what to do: `whoami`, `show`, `exists`, `list`, `search`, `verify` only look; `setup` installs or updates the `hf` CLI and `login` signs it in, on this Mac; `create`, `download`, `upload`, `card`, `mirror` change the hub or this Mac; `visibility`, `rename`, `delete` run only when the person's own message asks; left out, the phase of the turn chooses (the record, the route, or the check of what is on disk)",
       "enum" : [
         "whoami",
         "show",
@@ -12,6 +12,8 @@
         "list",
         "search",
         "verify",
+        "setup",
+        "login",
         "create",
         "download",
         "upload",

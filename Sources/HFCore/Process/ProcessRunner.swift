@@ -7,15 +7,31 @@ import Foundation
 /// PIN: THE LOGIN IS THE CLI'S. Nothing here reads, sets or removes `HF_TOKEN`, `HF_HOME` or `HF_ENDPOINT`: the
 /// environment the agent was started in reaches the tool unchanged, so the tool signs in as the person's own
 /// terminal does. The one variable added turns the progress bars off, so a long transfer's bars do not fill memory.
+/// A token the host holds reaches a process only inside its standard input (`HFCommand.input`), never here.
 public struct ProcessRunner: HFRunning {
     public let environment: [String: String]
 
     public init(environment: [String: String] = ProcessInfo.processInfo.environment) { self.environment = environment }
 
+    public func locate(_ tool: HFCommand.Tool) -> String? {
+        switch tool {
+        case .hf: return HFTools.find("hf", environment: environment)
+        case .python: return (try? HFTools.locate(environment: environment))?.python
+        case .installer: return try? HFTools.installer(environment: environment)
+        }
+    }
+
     public func run(_ command: HFCommand) async throws -> HFOutput {
-        let tools = try HFTools.locate(environment: environment)
+        let executable: String
+        switch command.tool {
+        case .hf:
+            guard let hf = HFTools.find("hf", environment: environment) else { throw HFError.noCLI }
+            executable = hf
+        case .python: executable = try HFTools.locate(environment: environment).python
+        case .installer: executable = try HFTools.installer(environment: environment)
+        }
         let process = Process()
-        process.executableURL = URL(fileURLWithPath: command.tool == .hf ? tools.hf : tools.python)
+        process.executableURL = URL(fileURLWithPath: executable)
         process.arguments = command.arguments
         var passed = environment
         if passed["HF_HUB_DISABLE_PROGRESS_BARS"] == nil { passed["HF_HUB_DISABLE_PROGRESS_BARS"] = "1" }

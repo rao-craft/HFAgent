@@ -22,18 +22,22 @@ public struct HFError: Error, Sendable, Equatable, CustomStringConvertible {
     public static func reach(_ reason: String) -> HFError { HFError(.reach, reason) }
     public static func call(_ reason: String) -> HFError { HFError(.call, reason) }
 
-    /// The CLI is not on the PATH.
+    /// The CLI is not on the PATH: `setup` installs it.
     public static let noCLI = HFError.device(
-        "The `hf` command is not on this Mac's PATH. Install it with `pip install -U huggingface_hub`, sign in once with `hf auth login`, then call again.")
+        "The `hf` command is not on this Mac's PATH. Call `setup` to install it (`pip install -U huggingface_hub`, or the person runs that in a terminal), then `login` if nobody is signed in, then call again.")
 
     /// No Python on the PATH can import the hub library the CLI ships with.
     public static func noLibrary(_ python: String, said: String) -> HFError {
-        .device("`\(python)` cannot import `huggingface_hub`, the library the `hf` CLI ships with (\(said)). Install it for that Python with `\(python) -m pip install -U huggingface_hub`, then call again.")
+        .device("`\(python)` cannot import `huggingface_hub`, the library the `hf` CLI ships with (\(said)). Call `setup` to install it, or the person runs `\(python) -m pip install -U huggingface_hub` in a terminal, then call again.")
     }
 
-    /// Nobody is signed in: the fix is the CLI's own login, never a token in a call.
+    /// Nobody is signed in: the fix is the CLI's own login, made by `login` or by the person, never a token in a call.
     public static let notSignedIn = HFError.reach(
-        "Nobody is signed in to Hugging Face on this Mac. Ask the person to run `hf auth login` in a terminal, then call again. Never pass a token in a call.")
+        "Nobody is signed in to Hugging Face on this Mac. Call `login`: it signs the CLI in with the token the person enters into the host as `HF_TOKEN`, and asks them for one when there is none; or the person runs `hf auth login` in a terminal. Then call again. Never pass a token in a call.")
+
+    /// Nobody is signed in, and the host holds a token for the agent: `login` signs in with it.
+    public static let notSignedInHeld = HFError.reach(
+        "Nobody is signed in to Hugging Face on this Mac, and the host holds `HF_TOKEN` for this agent. Call `login` to sign the CLI in with it, then call again. Never pass a token in a call.")
 
     /// A command that did not answer within its time limit, and was ended.
     public static func noAnswer(_ command: String, seconds: Double) -> HFError {

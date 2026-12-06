@@ -72,6 +72,20 @@ public struct Hub: Sendable {
         try await succeed(HFCommand(.hf, arguments, seconds: limits.transferSeconds(bytes: bytes)), doing: "hf download")
     }
 
+    /// The CLI installed or updated with the line a `device` refusal names, `pip install -U huggingface_hub`, by the
+    /// Python the `hf` on the PATH runs under (else the `python3` on the PATH). Answers what pip said.
+    @discardableResult
+    public func install() async throws -> HFOutput {
+        // From `/`, as the snippet: with `-m`, Python looks for modules in the folder it is run in, and a project's
+        // own `pip` folder must not stand in for pip.
+        let output = try await runner.run(HFCommand(.installer, ["-m", "pip", "install", "-U", "huggingface_hub"], directory: "/", seconds: limits.transfer))
+        guard output.status == 0 else { throw HubParse.installRefusal(output) }
+        return output
+    }
+
+    /// Where the `hf` a call would run is; nil when there is none on the PATH.
+    public var cli: String? { runner.locate(.hf) }
+
     @discardableResult
     private func succeed(_ command: HFCommand, doing: String) async throws -> HFOutput {
         let output = try await runner.run(command)
@@ -162,6 +176,32 @@ public struct Hub: Sendable {
             }
             throw failure.refusal(doing: "committing the card of \(repo.id)")
         }
+    }
+
+    /// The version of the hub library the snippet's Python imports: the library every look and act reads through.
+    public func library() async throws -> String {
+        let value = try await ask(["op": "library"], doing: "importing huggingface_hub")
+        return (value as? String) ?? "unknown"
+    }
+
+    /// The CLI signed in with `token`, through the library's own `login` with the token on standard input: never an
+    /// argument, never the environment. A token the hub will not take is `.refused`, not thrown.
+    public func login(_ token: HFToken) async throws -> HFSignIn {
+        let value: Any
+        do {
+            value = try await ask(["op": "login", "token": token.value], doing: "signing in to Hugging Face")
+        } catch let failure as Failure {
+            if failure.status == 401 || failure.status == 403 { return .refused(token.withheld(HubParse.clipped(failure.message, to: 300))) }
+            throw HubParse.refusal(said: token.withheld(failure.message), status: failure.status, type: failure.type, doing: "signing in to Hugging Face")
+        } catch let error as HFError {
+            throw HFError(error.kind, error.reasons.map(token.withheld))
+        }
+        let object = value as? [String: Any] ?? [:]
+        if let refused = object["refused"] as? String { return .refused(token.withheld(HubParse.clipped(refused, to: 300))) }
+        guard let user = object["user"] as? String, RepoID.isName(user) else {
+            throw HFError.reach("The hub took the token and did not say whom it signs in. Call `whoami` to see who is signed in now.")
+        }
+        return .signedIn(user: user, access: object["access"] as? String)
     }
 
     public func move(_ repo: RepoID, to: RepoID) async throws {

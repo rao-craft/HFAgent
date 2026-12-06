@@ -38,6 +38,17 @@ public struct HFRun: Sendable {
         // Whether the phase chose: its look says more than the same action asked for by name.
         let chose = request.action == nil
         var outcome: HFOutcome
+        do {
+            outcome = try await perform(action, request, chose: chose, progress: progress)
+        } catch let error as HFError where error == .notSignedIn && request.token != nil {
+            throw HFError.notSignedInHeld
+        }
+        outcome.moment = request.moment
+        return trimmed(outcome)
+    }
+
+    private func perform(_ action: HFAction, _ request: HFRequest, chose: Bool, progress: @Sendable (String) -> Void) async throws -> HFOutcome {
+        let outcome: HFOutcome
         switch action {
         case .whoami: outcome = try await whoami()
         case .show: outcome = try await show(request, published: chose)
@@ -45,6 +56,8 @@ public struct HFRun: Sendable {
         case .list: outcome = try await list(request)
         case .search: outcome = try await search(request)
         case .verify: outcome = try await verify(request, progress: progress)
+        case .setup: outcome = try await setup(progress: progress)
+        case .login: outcome = try await login(request, progress: progress)
         case .create: outcome = try await create(request)
         case .download: outcome = try await download(request, progress: progress)
         case .upload: outcome = try await upload(request, progress: progress)
@@ -54,8 +67,7 @@ public struct HFRun: Sendable {
         case .rename: outcome = try await rename(request)
         case .delete: outcome = try await delete(request)
         }
-        outcome.moment = request.moment
-        return trimmed(outcome)
+        return outcome
     }
 
     /// The refusal of an acting call made where nothing may change: what it would change, and the plan step to write.
@@ -64,6 +76,8 @@ public struct HFRun: Sendable {
         let named = repo.isEmpty ? "the repository the route names" : repo
         let step: String
         switch action {
+        case .setup: step = "Install the Hugging Face CLI (`hf`) on this Mac and read back its version"
+        case .login: step = "Sign the Hugging Face CLI in on this Mac with the token the person enters as HF_TOKEN"
         case .create: step = "Create the \((request.visibility ?? .private).rawValue) \((request.type ?? .model).rawValue) repository \(named) on Hugging Face"
         case .upload: step = "Upload \(request.path ?? "the folder") to \(named) on Hugging Face and read it back by hash"
         case .download: step = "Download \(named) at its pinned commit into \(request.into ?? "a folder of the project")"
@@ -74,7 +88,8 @@ public struct HFRun: Sendable {
         default: step = "Delete \(named) on Hugging Face, as the person asked"
         }
         let looks = moment == .strategizing ? "the route (the owner, the name, whether it is taken, what the owner's private repositories hold)" : "what the hub holds for this folder or `repo`"
-        return .call("`\(action.rawValue)` changes \(action == .download ? "this Mac" : "the hub"), and \(moment.said) a call only looks. Write it as a step of the plan (\"\(step)\") and call `\(action.rawValue)` when that step is worked. A call with no `action` looks now: \(looks).")
+        let place = action == .download || action.readies ? "this Mac" : "the hub"
+        return .call("`\(action.rawValue)` changes \(place), and \(moment.said) a call only looks. Write it as a step of the plan (\"\(step)\") and call `\(action.rawValue)` when that step is worked. A call with no `action` looks now: \(looks).")
     }
 
     // MARK: What an answer carries

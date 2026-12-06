@@ -12,9 +12,19 @@ public struct HFTools: Sendable, Equatable {
     public static func locate(environment: [String: String]) throws -> HFTools {
         guard let hf = find("hf", environment: environment) else { throw HFError.noCLI }
         guard let python = interpreter(of: hf, environment: environment) ?? find("python3", environment: environment) else {
-            throw HFError.device("No `python3` is on this Mac's PATH, and the hub library the `hf` CLI ships with is read through it. Install Python 3 and `pip install -U huggingface_hub`, then call again.")
+            throw HFError.device("No `python3` is on this Mac's PATH, and the hub library the `hf` CLI ships with is read through it. Install Python 3, then call `setup` (or the person runs `pip install -U huggingface_hub`), then call again.")
         }
         return HFTools(hf: hf, python: python)
+    }
+
+    /// The Python `setup` installs the CLI with: the one the `hf` on the PATH runs under, so an update lands where the
+    /// CLI reads its library, else the `python3` on the PATH. No `hf` is needed.
+    public static func installer(environment: [String: String]) throws -> String {
+        if let hf = find("hf", environment: environment), let python = interpreter(of: hf, environment: environment) { return python }
+        guard let python = find("python3", environment: environment) else {
+            throw HFError.device("No `python3` is on this Mac's PATH to install the `hf` CLI with. The person installs Python 3 (or the CLI itself, with `brew install huggingface-cli`), then call `setup` again.")
+        }
+        return python
     }
 
     /// The first executable of that name in the PATH's folders.

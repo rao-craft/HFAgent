@@ -3,15 +3,18 @@ import GraniteAgents
 import HFCore
 
 /// What a call answers: by the answer standard what it wrote on this Mac (`paths`), what it made, what it was asked
-/// for and what it could only do in part; and in keys of its own what it found or did on the hub. A key is there only
-/// when the call filled it.
+/// for, what it could only do in part and what it asks the person to do; and in keys of its own what it found or did
+/// on the hub. A key is there only when the call filled it.
 public struct HFResult: AgentAnswer, Equatable {
-    /// Every file the call wrote on this Mac: a download's files, and the routes file an acting call keeps.
+    /// Every file the call wrote on this Mac: a download's files, the routes file an acting call keeps, the CLI `setup`
+    /// installed.
     public var paths: [String]
     public var notes: [String]
     public var made: [AgentMade]
     public var expected: [AgentExpected]
     public var problems: [AgentProblem]
+    /// What the answer asks the person to do: enter `HF_TOKEN` into the host (`secret`), by name, never its value.
+    public var interactions: [AgentInteraction]
     /// What was done: the action the call named, or the one its phase chose.
     public var action: HFAction
     /// The phase the call was made in, when the host said.
@@ -45,6 +48,10 @@ public struct HFResult: AgentAnswer, Equatable {
     public var source: HFSource?
     /// Where a download landed.
     public var into: String?
+    /// The CLI's version, as `setup` read it back.
+    public var version: String?
+    /// What the token `login` signed in with may do, as the hub says: `read`, `write` or `fineGrained`.
+    public var access: String?
 
     public init(_ outcome: HFOutcome) {
         paths = outcome.paths
@@ -52,6 +59,7 @@ public struct HFResult: AgentAnswer, Equatable {
         made = outcome.made.map { AgentMade(kind: $0.kind.rawValue, name: $0.name, path: $0.path, state: AgentMade.State(rawValue: $0.state.rawValue) ?? .written) }
         expected = outcome.expected.map { AgentExpected(kind: $0.kind.rawValue, name: $0.name) }
         problems = outcome.problems.map { AgentProblem(kind: $0.kind, text: $0.text) }
+        interactions = outcome.asked.map { [.secret(AgentSecret(name: $0.name, why: $0.why, url: $0.url), title: "Sign in to Hugging Face")] } ?? []
         action = outcome.action
         phase = outcome.moment?.rawValue
         user = outcome.user; orgs = outcome.orgs; owner = outcome.owner; repo = outcome.repo; type = outcome.type
@@ -59,6 +67,7 @@ public struct HFResult: AgentAnswer, Equatable {
         route = outcome.route; naming = outcome.naming; record = outcome.record; files = outcome.files
         leftOut = outcome.leftOut; onlyOnHub = outcome.onlyOnHub; whole = outcome.whole; repos = outcome.repos
         storage = outcome.storage; source = outcome.source; into = outcome.into
+        version = outcome.version; access = outcome.access
     }
 
     /// Craft passes a tool's answer on up to 30,000 characters; the answer keeps well under it, so nothing is cut

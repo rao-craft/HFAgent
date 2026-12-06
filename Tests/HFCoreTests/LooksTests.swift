@@ -294,7 +294,8 @@ final class LooksTests: XCTestCase {
         XCTAssertEqual(HFRun.chosen(for: HFRequest(moment: .test)), .verify)
         XCTAssertEqual(HFRun.chosen(for: HFRequest()), .show)
         XCTAssertEqual(HFRun.chosen(for: HFRequest(query: "gull", moment: .test)), .search)
-        XCTAssertEqual(HFAction.allCases.filter(\.acts).map(\.rawValue), ["create", "download", "upload", "card", "mirror", "visibility", "rename", "delete"])
+        XCTAssertEqual(HFAction.allCases.filter(\.acts).map(\.rawValue), ["setup", "login", "create", "download", "upload", "card", "mirror", "visibility", "rename", "delete"])
+        XCTAssertEqual(HFAction.allCases.filter(\.readies).map(\.rawValue), ["setup", "login"])
         XCTAssertEqual(HFAction.allCases.filter(\.needsWord).map(\.rawValue), ["visibility", "rename", "delete"])
     }
 }

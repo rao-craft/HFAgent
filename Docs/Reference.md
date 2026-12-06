@@ -20,6 +20,7 @@ then say `$hf` in a request, or let the model call it:
 
 ```
 $hf who am I signed in as?
+$hf set up the Hugging Face CLI and sign me in
 Upload ./sandpiper-mini to Hugging Face
 Mirror openshore/gull-small into tidewater
 ```
@@ -33,12 +34,16 @@ The call shows on Craft's agent map as `hf-1`, its steps as notes under it (*Has
 ```swift
 public static let phases: [AgentPhase] = [.sourcing, .strategizing, .craft, .test]
 public static let requires: [AgentRequirement] = [.internet]
+public static let secrets = [AgentSecret(name: "HF_TOKEN", why: "a Hugging Face access token that signs the `hf` CLI in …",
+                                         url: "https://huggingface.co/settings/tokens")]
 public static let keeps: String? = "its routes: which owner and repository each folder went to, …"
 ```
 
 - **Every phase.** A host that reads `phases` offers it to its model in all four; one that does not runs it where it
   runs every agent.
 - **The internet.** A host that reads `requires` leaves it out of a turn while the machine is offline.
+- **One secret, by name.** A host that reads `secrets` shows `HF_TOKEN`, keeps the value the person enters and hands
+  it to a call beside its input (`context.host.secret("HF_TOKEN")`), never in it. Only `login` reads it.
 - **It reads the moment.** The host says which phase the call was made in (`context.host.phase`, never a field of the
   call). A call with no `action` does that phase's work:
 
@@ -61,7 +66,7 @@ A call with `query` and no `action` searches, in any phase.
 
 | Field | | |
 |---|---|---|
-| `action` | optional | one of fourteen (below); left out, the phase chooses |
+| `action` | optional | one of sixteen (below); left out, the phase chooses |
 | `repo` | optional | `owner/name`, a huggingface.co link (`/datasets/…` and `/spaces/…` say the type), or a bare name |
 | `owner` | optional | the user or organization, only when the person named one |
 | `name` | optional | a repository's name without its owner |
@@ -89,7 +94,20 @@ Looks, in any phase. None writes anything or keeps a route.
 | `search` | the hub's search for `query`, by downloads, twenty at most |
 | `verify` | `path` against `repo`: each local file `matched`, `differs` or `missing`, the files only the hub holds in `onlyOnHub`, and `whole` |
 
-Acts. Each runs `hf auth whoami` first, and answers `made`, `expected` and `problems`.
+The CLI made ready on this Mac. Neither asks who is signed in first; both change this Mac, so in sourcing and
+strategizing each is refused as `call` with the plan step, as every act is.
+
+| Action | What it does | Refused when |
+|---|---|---|
+| `setup` | reads what this Mac has: the `hf` on the PATH, the version it answers, whether its Python imports the hub library. When all three hold and the version is 1.0.0 or newer, it installs nothing (`made`: a `cli` item, `unchanged`). Otherwise it runs `pip install -U huggingface_hub` by the Python the `hf` on the PATH runs under, else the `python3` on the PATH, and reads all three back: a `cli` item `written` (there was none) or `rewritten`, with the `hf` it found as its `path`, and `version` | pip refuses a Python a package manager owns (`device`, with `brew install huggingface-cli` and `pipx install huggingface_hub`); pip cannot reach the package index (`reach`); pip put `hf` in a folder that is not on the PATH (`device`, with the folder and the line that adds it); the `hf` on the PATH is still too old, or its library still does not import (`device`) |
+| `login` | with `HF_TOKEN` held: asks the hub whom the token signs in and what it may do, signs the CLI in with the library's own login (the function `hf auth login --token` calls), the token on the snippet's standard input, then reads back `hf auth whoami`: `user`, `orgs` and `access` (`read`, `write` or `fineGrained`). With none held: who is signed in, or, when nobody is, an answer whose `interactions` ask the person to enter `HF_TOKEN` | the CLI does not keep the login (`reach`) |
+
+A token the hub will not take (invalid, revoked, an organization's) is no refusal: the answer asks for a new one, and a
+problem of kind `token` says the one held was refused. A token with the read scope signs in, and a problem of kind
+`access` says the acts will be refused. When `hf auth whoami` answers someone else than the token signed in (an
+`HF_TOKEN` in the environment the agent was started in comes first), a problem of kind `environment` says so.
+
+Acts on the hub. Each runs `hf auth whoami` first, and answers `made`, `expected` and `problems`.
 
 | Action | What it does | Refused when |
 |---|---|---|
@@ -156,6 +174,13 @@ An `HFResult` in `granite-answer/1`. An upload, answered:
   hub, so a hub-side `made` item carries the routes file the call wrote as its `path`. A download lists a `download`
   item for the folder and a `file` item for each file it wrote. A delete is `removed`. With no support folder from
   the host there is no routes file: the item is left out of `made` and said in a problem of kind `unlisted`.
+- **`interactions`.** An answer that needs the person asks in `interactions`: a `secret` item names `HF_TOKEN`, what
+  it is for and where it is made, and holds no value.
+
+  ```json
+  {"kind": "secret", "name": "HF_TOKEN", "url": "https://huggingface.co/settings/tokens", "title": "Sign in to Hugging Face",
+   "why": "a Hugging Face access token that signs the `hf` CLI in on this Mac; it needs the write scope to create, upload, mirror and change repositories (a read token only looks)"}
+  ```
 - **Lists are capped.** A list answers 100 repositories at most, a search 20, an owner's published repositories 50,
   and an answer's `files` and a record's files 100 each, the ones that differ first, then the missing. An answer over 20,000 characters has its
   longest lists halved until it fits, and a problem of kind `trim` says which and by how much.
@@ -196,17 +221,25 @@ Foundation's listing hides `._*` files and they would never be reported.
 
 - **Found on the PATH** (`HFTools.locate`): the first `hf` there. With none, the call is refused as `device` with
   the install line.
-- **Under the CLI's own login.** The process is started with the environment the agent was started in. The agent
-  takes no token, reads none, prints none and passes none, and it never sets `HF_HOME`, `HF_TOKEN` or `HF_ENDPOINT`.
-  It adds only `HF_HUB_DISABLE_PROGRESS_BARS=1`, when that is not set.
+- **Under the CLI's own login.** The process is started with the environment the agent was started in, and the agent
+  never sets `HF_HOME`, `HF_TOKEN` or `HF_ENDPOINT`. It adds only `HF_HUB_DISABLE_PROGRESS_BARS=1`, when that is not
+  set.
+- **A token from the host, on standard input alone.** No field takes a token. The `HF_TOKEN` a host holds reaches
+  `login` beside the call, and `login` puts it in the snippet's request, which rides standard input: never an
+  argument (which every process of the person's can read) and never the environment. `hf auth login` takes a token
+  only as `--token TEXT` or at a prompt that reads the terminal, so the agent calls the library's
+  `huggingface_hub.login(token=…, add_to_git_credential=False)`, the function `hf auth login --token` calls, from the
+  Python the CLI runs under. Any words a failure says have the value replaced by `[secret HF_TOKEN]`, in the snippet,
+  in the core and again in Granite's runner.
 - **A time limit per call** (`HFLimits`): 45 s for a read, 120 s for a small write, and 300 s plus a second for
   every half megabyte for a transfer. A command that does not answer is ended and the call refused as `reach`.
   Nothing is tried twice.
 - **Commands.** `hf auth whoami`, `hf version`, `hf repos create`, `hf repos delete`, `hf upload`,
-  `hf upload-large-folder` (a folder of 5 GB or 1,000 files and more) and `hf download`, each with `--repo-type`.
+  `hf upload-large-folder` (a folder of 5 GB or 1,000 files and more) and `hf download`, each with `--repo-type`; and
+  for `setup`, `<python> -m pip install -U huggingface_hub`, given 300 s.
 - **Python for what `hf` has no stable command for.** A repository's record with every file's size and hash,
-  whether a name is there, the lists with sizes, a card on a parent commit, a move and a visibility change go through
-  one fixed snippet (`HubScript`) and the `huggingface_hub` library the CLI ships with, run by the Python `hf` itself
+  whether a name is there, the lists with sizes, a card on a parent commit, a move, a visibility change, the library's
+  version and the sign-in go through one fixed snippet (`HubScript`) and the `huggingface_hub` library the CLI ships with, run by the Python `hf` itself
   runs under (its first line), else `python3` on the PATH. The request is handed over on standard input as JSON, never
   in the program's text, and the answer is one JSON line. A Python that cannot import the library is refused as
   `device`.
@@ -232,16 +265,16 @@ Three kinds, each reason a sentence with its fix in it (`HFError`, an `AgentRefu
 | Kind | When | Whose fix |
 |---|---|---|
 | `call` | which owner; a branch where a commit is needed (with the commit); a name that is taken; an acting action while the turn gathers or plans; a worded action the person did not ask for; a source that may not be mirrored | the caller corrects the call |
-| `device` | no `hf` on the PATH; no Python that imports the hub library; a large upload on a client older than 1.0.0 | the person installs or updates |
-| `reach` | nobody signed in (`hf auth login`); a command that did not answer in its time; the owner's private storage full, with its private repositories largest first; an upload, download or mirror that did not land whole | tried again once the reason is gone |
+| `device` | no `hf` on the PATH; no Python that imports the hub library; a large upload on a client older than 1.0.0; a `setup` pip could not finish | `setup`, else the person installs or updates |
+| `reach` | nobody signed in (`login`, or the person's `hf auth login`); a command that did not answer in its time; the owner's private storage full, with its private repositories largest first; an upload, download or mirror that did not land whole | tried again once the reason is gone |
 
 Nothing deletes to make room, nothing falls back to another owner, and no failure is retried out of sight.
 
 ## What it does not do
 
 It does not convert, quantize or edit what it moves; it writes no card; it deletes no single file from a repository;
-it does not upload a single file under another path than its own name; it does not sign in, and it never clears the
-hub cache on this Mac. A download leaves the CLI's own `.cache/huggingface` notes in the folder.
+it does not upload a single file under another path than its own name; it takes no token in a call, never prints
+one, and never clears the hub cache on this Mac. A download leaves the CLI's own `.cache/huggingface` notes in the folder.
 
 ## Testing
 

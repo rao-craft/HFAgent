@@ -10,6 +10,7 @@ the work is.
 
 ```
 $hf who am I signed in as?
+$hf set up the Hugging Face CLI and sign me in
 What does tidewater/sandpiper-mini hold, and what is its license?
 Upload ./sandpiper-mini to Hugging Face
 Download openshore/gull-small into models/
@@ -53,11 +54,17 @@ model may call it when a request is about the hub.
 
 ## How it works
 
-- **Your login, never a token.** The agent runs the `hf` found on your PATH with the login `hf auth login` made. It
-  takes no token, reads none, prints none and passes none. With nobody signed in the call is refused, and the fix is
-  you running `hf auth login`.
+- **Your login, never a token in the conversation.** The agent runs the `hf` found on your PATH under the CLI's own
+  login. No field of a call takes a token. With nobody signed in, `login` asks you to enter `HF_TOKEN` into the host
+  (made at https://huggingface.co/settings/tokens, with the write scope), by name, in a field of its own, never the
+  conversation; the host keeps it and hands it to the agent's calls, and `login` signs the CLI in with it on a
+  process's standard input, never on a command line, then reads back who is signed in. No answer, note or refusal says it back. `hf auth login` in a
+  terminal works as well.
+- **It sets up its own CLI.** With no `hf` on your PATH, or one too old, `setup` installs or updates it with
+  `pip install -U huggingface_hub` and reads back its version. A Python a package manager owns is refused with the
+  line for you to run instead.
 - **While a plan is written, it only looks.** In sourcing and strategizing an acting call is refused, and the refusal
-  gives the plan step to write instead.
+  gives the plan step to write instead. `setup` and `login` change your Mac, so they wait for the work too.
 - **A time limit on every command.** A read gets 45 seconds, a small write two minutes, a transfer five minutes and a
   second more for every half megabyte. A command that does not answer is ended and the call refused. Nothing is
   retried out of sight.
@@ -75,7 +82,8 @@ model may call it when a request is about the hub.
 - **Conversion.** It moves files and checks them, byte for byte. It never converts, quantizes or edits weights:
   convert first with the tool for that, then upload the result.
 - **Writing a card.** It commits the README.md you or the model wrote; it writes none.
-- **Signing in.** `hf auth login` is yours to run, once.
+- **Taking a token in a call.** A token reaches it only from the host's keeping, by name; one pasted into a request
+  is never used as one.
 
 ## Get it
 
@@ -84,8 +92,8 @@ In Craft, run `craft agents add` with this repository's folder or address, then 
 ## Requirements
 
 - A Mac on macOS 26 or later.
-- The `hf` command on your PATH (`pip install -U huggingface_hub`), version 1.0 or newer for a large folder, and a
-  login made with `hf auth login`.
+- The `hf` command on your PATH, version 1.0 or newer for a large folder (`setup` installs it), and a login (`login`
+  makes it, or `hf auth login`).
 - A network connection.
 - Calling it without `$hf` in a question or while a plan is written needs a Craft whose engine reads an agent's
   phases. An older Craft runs it once a build is at work, or when you name it.

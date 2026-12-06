@@ -1,11 +1,15 @@
 # Testing HFAgent
 
 How `hf` is tested: its own suite on recorded outputs, a gated run against a stand-in hub, a gated install of a real
-runner, and a gated live run that has not been made. The suite never reaches Hugging Face and never reads a login:
-`HFCore` runs every process behind one protocol (`HFRunning`), and the tests answer it from memory, in the formats
-`hf` 1.9.0 and its library printed when they were recorded on 2026-12-05 against public repositories of others.
-Every owner, repository and file in the tests is made up (`mara`, `tidewater`, `quill-press`, `sandpiper-mini`,
-`openshore/gull-small`).
+runner, and a gated live run that has not been made. The suite never reaches Hugging Face, never reads a login, never
+runs pip and never signs anything in: `HFCore` runs every process behind one protocol (`HFRunning`), and the tests
+answer it from memory, in the formats `hf` 1.9.0 and its library printed when they were recorded on 2026-12-05
+against public repositories of others, and pip's words as pip prints them. Every owner, repository, file and token in
+the tests is made up (`mara`, `tidewater`, `quill-press`, `sandpiper-mini`, `openshore/gull-small`,
+`hf_MadeUpTokenForTheTestsOnly…`).
+
+Granite is pinned to `e815472` (`Package.swift`, `Package.resolved`): the first with `secrets`, `host.secret(_:)` and
+the `signin` and `secret` interactions.
 
 ## The suite
 
@@ -16,15 +20,17 @@ HF_BUILD=1 swift test --filter HFBuildTests             # installed with Granite
 HF_LIVE=1 swift test --filter HFLiveTests               # the real hub under your login: it writes (gated, never run by the suite)
 ```
 
-128 tests: 110 in `HFCoreTests`, 18 in `HFAgentTests`, of which 8 are gated and skipped by a plain `swift test`.
+150 tests: 127 in `HFCoreTests`, 23 in `HFAgentTests`, of which 8 are gated and skipped by a plain `swift test`.
 
 What it pins:
 
-- **Parsing** (10): `hf auth whoami` in every shape the CLI answers in, colour codes and the traceback hint no part
+- **Parsing** (11): `hf auth whoami` in every shape the CLI answers in, colour codes and the traceback hint no part
   of it; nobody signed in as a `reach` refusal that names the login; an answer that names nobody refused, never
   guessed; the commit read from an upload's address; versions compared; a failure read as the kind of refusal it is;
   a full private storage known by its sentence; a repository from a name, a link or a git address; the snippet as
-  fixed text that reads its request from standard input.
+  fixed text that reads its request from standard input, a token only from that request and only to the library's
+  own login, never a git credential, and withheld from every error it prints; pip's words read as the refusal they are
+  (a Python a package manager owns, no pip, no network, anything else) and the folder pip says is not on the PATH.
 - **Local files** (8): `._*` and `.DS_Store` left out at any depth and reported, though Foundation's own listing
   hides them; `.git` and the CLI's `.cache/huggingface` never part of a folder; patterns as the CLI's `--include`
   reads them; a single file as a walk of one; SHA-256 and the git blob id as git and `shasum` give them; a hub file
@@ -42,17 +48,27 @@ What it pins:
   the owner is not decided, whether a source may be mirrored, the folder checked against the hub), and `query`
   searching; a list with visibility and size; `verify` saying which files differ, are missing or are only on the
   hub; every acting action refused where nothing may change, with the plan step, and every look running there.
-- **Publishing** (28): who is signed in asked first by every act; a command that does not answer ended and refused
-  as `reach`; no CLI as `device` with the install line; every command with a time limit and none with a token;
-  private unless told; `create` refused when the name is taken and under a namespace that is not the person's; two
-  owners refused with both listed, one kept route never asked, a name never made up; an upload leaving out what
-  macOS left, reading every hash back, going where the first went and sending only what changed; one that would
-  write over another repository's files refused without the person's word for it, a name heard only in another
-  owner's link no word, and the folder's own repository and new files going as before; one that did not
-  land whole a refusal; no visibility changed by an upload; a full storage refused with the private repositories by
-  size; a large folder by the resumable upload, and an old client refused before anything is made; one file, or only
-  the files asked; nothing kept without a support folder, and the answer saying so; a long answer with the files
-  that need attention first; a card alone on the commit just read, and refused when another commit landed first.
+- **Setup and login** (13): a missing CLI installed by pip's line, by the Python that has the CLI, read back by its
+  version and its library; a current, whole CLI left as it is and nobody asked who is signed in; an old client and a
+  broken library updated; pip refused for a Python a package manager owns (and never the way around it), offline,
+  into a folder off the PATH (with the line that adds it), or into another Python's copy, each its own refusal; a
+  held token signing in on one standard input and never an argument, read back by `hf auth whoami`, nothing of it
+  in the answer; no token and nobody signed in answered by asking for `HF_TOKEN` with its page and the write scope;
+  someone signed in read back; a refused token asked for again; a read token, a fine-grained one and an `HF_TOKEN` in
+  the environment each said; a login the CLI does not keep refused; words that say the token withheld; nobody signed
+  in with a token held told to call `login`; a token's description, mirror and dump never its value.
+- **Publishing** (28): who is signed in asked first by every act on the hub, and its refusal saying to call `login`; a
+  command that does not answer ended and refused as `reach`; no CLI as `device` with the install line and `setup`;
+  every command with a time limit and none with a token; private unless told; `create` refused when the name is taken
+  and under a namespace that is not the person's; two owners refused with both listed, one kept route never asked, a
+  name never made up; an upload leaving out what macOS left, reading every hash back, going where the first went and
+  sending only what changed; one that would write over another repository's files refused without the person's word
+  for it, a name heard only in another owner's link no word, and the folder's own repository and new files going as
+  before; one that did not land whole a refusal; no visibility changed by an upload; a full storage refused with the
+  private repositories by size; a large folder by the resumable upload, and an old client refused before anything is
+  made; one file, or only the files asked; nothing kept without a support folder, and the answer saying so; a long
+  answer with the files that need attention first; a card alone on the commit just read, and refused when another
+  commit landed first.
 - **Moving** (19): a download refused for a branch with the commit it is at, landing in `.partial` and renamed when
   whole, kept when not, never writing over a folder; a mirror under the name its siblings would give it, with the
   ending its owner's mirrors have, a taken name's refusal naming the free one to call again with, refused for
@@ -62,14 +78,19 @@ What it pins:
   delete the hub did not apply refused, and a delete by a part of the name no sibling shares; a delete singled out
   among the repositories the folder names (its card, where it went before), never one it does not name, and asked
   about when two of those share the part.
-- **The process** (7): the tools found on the PATH, never at a written place; the Python the CLI itself runs under;
-  the environment reaching the tool as it is, the login untouched; the exit status and both streams; a snippet's
-  request on standard input, nothing waiting for a person; a command ended at its time limit; a tool that cannot be
-  started as `device`.
-- **The agent** (10): its record, the schema a model is shown, where it is available, what it needs and keeps, what
-  the guide must say, a call through the roster answered by the standard, a call with no action doing its phase's
-  work through the snippet, an act where nothing may change refused as `call`, refusals carrying their kind, an
-  action that is none refused as `input`, a big answer fitted, not cut.
+- **The process** (10): the tools found on the PATH, never at a written place; the Python the CLI itself runs under;
+  the installer found with no CLI, and the CLI's own Python when there is one; pip's line run as arguments; a token
+  reaching the snippet's Python on standard input, never an argument or the environment; the environment reaching
+  the tool as it is, the login untouched; the exit status and both streams; a snippet's request on standard input,
+  nothing waiting for a person; a command ended at its time limit; a tool that cannot be started as `device`.
+- **The agent** (15): its record and the secret it declares, the schema a model is shown, the `Schema/` files saying
+  what the record says, where it is available, what it needs and keeps, what the guide must say, a call through the
+  roster answered by the standard, a call with no action doing its phase's work through the snippet, an act where
+  nothing may change refused as `call`, refusals carrying their kind and saying `setup` and `login`, an action that
+  is none refused as `input`, a login through the roster with the token in the host's secrets (another secret not
+  handed, neither said back, the next call finding someone signed in), a login with nothing held asking for
+  `HF_TOKEN` by name with no key that could hold a value, a refused token asked for again, `setup` installing where
+  pip puts the CLI and refused while the turn gathers, a big answer fitted, not cut.
 
 ## The stand-in run
 
@@ -100,6 +121,14 @@ and a single file cannot be uploaded under another path.
 Setup: MacBook Pro M4 Max, macOS 27, Swift 6.4.2, `hf` 1.9.0 for the recorded formats.
 
 ### Gated suites
+
+*2026-12-06*: `HF_BUILD=1` passed (328 s at background priority, the release build of the runner not cached): beside
+what it did before, `--describe` lists the secret it may ask for (`HF_TOKEN`, by name); a `login` with nothing held
+crosses the wire as a `secret` interaction; a `login` with the token in the host's secrets (on the runner's stdin, in
+`perform`) signs the stand-in CLI in and the answer never holds the token; a `setup` with no `hf` on the PATH runs
+the stand-in pip, which writes one, read back by its version. `HF_STAND` was not run: the stand-in library's `login`
+logs and keeps nothing, so a sign-in there could not read back; `setup` and `login` are proven against recorded
+outputs and the test's own stand-in tools only. No real pip, CLI login or token was used.
 
 *2026-12-05*: `HF_STAND` passed (6 tests). `HF_BUILD=1` passed (21 s with the build cached: a release
 build of the runner, `--describe` answering `hf` with its phases, what it requires, makes and keeps, a `whoami` and a

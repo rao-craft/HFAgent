@@ -1,7 +1,7 @@
 import Foundation
 
 /// One call as the core reads it: the model's fields, and beside them what only the host knows (the folder it works
-/// in, the person's own words, the phase of its work).
+/// in, the person's own words, the phase of its work, the token it holds for the agent).
 public struct HFRequest: Sendable, Equatable {
     public var action: HFAction?
     /// `owner/name`, a huggingface.co link, or a bare name.
@@ -29,14 +29,16 @@ public struct HFRequest: Sendable, Equatable {
     /// What the person asked, in their words: the only place a destructive action may come from.
     public var ask: String?
     public var moment: HFMoment?
+    /// The access token the host holds for the agent (`HF_TOKEN`): read by `login` alone, never said.
+    public var token: HFToken?
 
     public init(action: HFAction? = nil, repo: String? = nil, owner: String? = nil, name: String? = nil, type: HFRepoType? = nil,
                 visibility: HFVisibility? = nil, path: String? = nil, into: String? = nil, revision: String? = nil, message: String? = nil,
                 files: [String] = [], source: String? = nil, query: String? = nil, to: String? = nil, directory: String? = nil,
-                ask: String? = nil, moment: HFMoment? = nil) {
+                ask: String? = nil, moment: HFMoment? = nil, token: HFToken? = nil) {
         self.action = action; self.repo = repo; self.owner = owner; self.name = name; self.type = type; self.visibility = visibility
         self.path = path; self.into = into; self.revision = revision; self.message = message; self.files = files; self.source = source
-        self.query = query; self.to = to; self.directory = directory; self.ask = ask; self.moment = moment
+        self.query = query; self.to = to; self.directory = directory; self.ask = ask; self.moment = moment; self.token = token
     }
 
     /// A path of the call as a file: absolute as written, otherwise under the host's folder.

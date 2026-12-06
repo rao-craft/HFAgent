@@ -79,7 +79,7 @@ public struct HFSource: Codable, Sendable, Equatable {
 
 /// One thing a call made, as the answer standard counts it: a kind, a name, what happened, and the file it is in.
 public struct HFMade: Codable, Sendable, Equatable {
-    public enum Kind: String, Codable, Sendable, CaseIterable { case repo, file, download }
+    public enum Kind: String, Codable, Sendable, CaseIterable { case repo, file, download, cli }
     public enum State: String, Codable, Sendable { case written, rewritten, unchanged, removed }
 
     public var kind: Kind
@@ -134,6 +134,12 @@ public struct HFOutcome: Sendable, Equatable {
     public var source: HFSource?
     /// Where a download landed.
     public var into: String?
+    /// The CLI's version, as `setup` read it back.
+    public var version: String?
+    /// What the token `login` signed in with may do, as the hub says: `read`, `write` or `fineGrained`.
+    public var access: String?
+    /// The secret the answer asks the person to enter into the host, by name; never its value.
+    public var asked: HFSecret?
     public var notes: [String] = []
     public var made: [HFMade] = []
     public var expected: [HFExpected] = []

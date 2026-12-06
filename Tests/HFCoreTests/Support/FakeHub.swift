@@ -3,9 +3,10 @@ import Foundation
 @testable import HFCore
 
 /// A hub in memory that answers the core's commands as the real tools do: the `hf` CLI's own lines (colours, the
-/// traceback hint, the commit's address) and the snippet's one line of JSON. Every name in it is made up. It keeps
-/// the commands it was given, so a test can say what ran and what never did, and it takes planted faults: nobody
-/// signed in, a command that never answers, an owner whose storage is full, a file that lands with other bytes.
+/// traceback hint, the commit's address), the snippet's one line of JSON, and pip's words when it installs the CLI.
+/// Every name and token in it is made up. It keeps the commands it was given, so a test can say what ran and what
+/// never did, and it takes planted faults: nobody signed in, a command that never answers, an owner whose storage is
+/// full, a file that lands with other bytes, a pip that will not install, a token the hub refuses.
 final class FakeHub: HFRunning, @unchecked Sendable {
     struct Commit {
         var sha: String
@@ -28,6 +29,20 @@ final class FakeHub: HFRunning, @unchecked Sendable {
     }
 
     enum WhoamiShape { case agent, json, human, old }
+
+    /// What `pip install -U huggingface_hub` does.
+    enum Pip: Equatable {
+        /// Installs `hf` 1.9.0 on the PATH, its library whole.
+        case installs
+        /// Installs it into a folder the PATH does not name, and warns so.
+        case offPath(String)
+        /// Updates a copy the `hf` on the PATH does not run: that one stays as it was.
+        case elsewhere
+        /// Refuses a Python a package manager owns.
+        case externallyManaged
+        /// Cannot reach the package index.
+        case offline
+    }
 
     private let lock = NSLock()
     private var repos: [String: Repo] = [:]
@@ -55,6 +70,17 @@ final class FakeHub: HFRunning, @unchecked Sendable {
     var ignoresVisibility = false
     /// A delete the hub takes and does not apply.
     var ignoresDelete = false
+    var pip = Pip.installs
+    /// The snippet's Python cannot import the library.
+    var noLibrary = false
+    /// Tokens the hub takes, each with whom it signs in and the scope it has.
+    var tokens: [String: (user: String, access: String)] = [:]
+    /// A login the library takes and the CLI does not keep.
+    var loginDoesNotTake = false
+    /// Who an `HF_TOKEN` in the agent's environment signs the CLI in as, ahead of any kept login.
+    var environmentUser: String?
+    /// A sign-in that fails with words that say the token, as a careless library might.
+    var loginEchoes = false
 
     static let lfs: Set<String> = ["safetensors", "bin", "gguf", "parquet", "pt", "pkl", "npz", "onnx"]
     static let attributes = Data("*.safetensors filter=lfs diff=lfs merge=lfs -text\n".utf8)
@@ -104,7 +130,20 @@ final class FakeHub: HFRunning, @unchecked Sendable {
 
     // MARK: The door
 
+    func locate(_ tool: HFCommand.Tool) -> String? {
+        lock.withLock {
+            switch tool {
+            case .hf: return noCLI ? nil : "/made/up/bin/hf"
+            case .python, .installer: return "/made/up/bin/python3"
+            }
+        }
+    }
+
     func run(_ command: HFCommand) async throws -> HFOutput {
+        if command.tool == .installer {
+            lock.withLock { ran.append(command) }
+            return lock.withLock { installer(command.arguments) }
+        }
         if noCLI { throw HFError.noCLI }
         let said = command.tool == .hf ? command.arguments.prefix(2).filter { !$0.hasPrefix("-") && !$0.contains("/") }.joined(separator: " ")
                                        : "python " + ((command.input.flatMap { try? JSONSerialization.jsonObject(with: $0) } as? [String: Any])?["op"] as? String ?? "")
@@ -133,7 +172,7 @@ final class FakeHub: HFRunning, @unchecked Sendable {
         case "version":
             return HFOutput(out: "\(version)\n")
         case "auth" where arguments.dropFirst().first == "whoami":
-            guard let user else { return HFOutput(status: 1, out: "\u{1B}[90mSet HF_DEBUG=1 as environment variable for full traceback.\u{1B}[0m\n", err: "Error: Not logged in\n") }
+            guard let user = environmentUser ?? user else { return HFOutput(status: 1, out: "\u{1B}[90mSet HF_DEBUG=1 as environment variable for full traceback.\u{1B}[0m\n", err: "Error: Not logged in\n") }
             let joined = orgs.joined(separator: ",")
             switch whoamiShape {
             case .agent: return HFOutput(out: "user=\(user) orgs=\(joined)\n")
@@ -225,6 +264,48 @@ final class FakeHub: HFRunning, @unchecked Sendable {
         return HFOutput(out: "\(folder.path)\n")
     }
 
+    // MARK: pip
+
+    private func installer(_ arguments: [String]) -> HFOutput {
+        guard arguments == ["-m", "pip", "install", "-U", "huggingface_hub"] else {
+            return HFOutput(status: 2, err: "the fake hub's pip installs huggingface_hub alone, as `-m pip install -U huggingface_hub`\n")
+        }
+        let collected = "Collecting huggingface_hub\n  Downloading huggingface_hub-1.9.0-py3-none-any.whl.metadata (13 kB)\n"
+        switch pip {
+        case .installs:
+            noCLI = false
+            noLibrary = false
+            version = "1.9.0"
+            return HFOutput(out: collected + "Installing collected packages: huggingface_hub\nSuccessfully installed huggingface_hub-1.9.0\n")
+        case .offPath(let folder):
+            noLibrary = false
+            return HFOutput(out: collected + "Installing collected packages: huggingface_hub\nSuccessfully installed huggingface_hub-1.9.0\n",
+                            err: "  WARNING: The scripts hf, huggingface-cli and tiny-agents are installed in '\(folder)' which is not on PATH.\n  Consider adding this directory to PATH or, if you prefer to suppress this warning, use --no-warn-script-location.\n")
+        case .elsewhere:
+            return HFOutput(out: collected + "Successfully installed huggingface_hub-1.9.0\n")
+        case .externallyManaged:
+            return HFOutput(status: 1, err: """
+                error: externally-managed-environment
+
+                × This environment is externally managed
+                ╰─> To install Python packages system-wide, try brew install
+                    xyz, where xyz is the package you are trying to
+                    install.
+
+                note: If you believe this is a mistake, please contact your Python installation or OS distribution provider. You can override this, at the risk of breaking your Python installation or OS, by passing --break-system-packages.
+                hint: See PEP 668 for the detailed specification.
+
+                """)
+        case .offline:
+            return HFOutput(status: 1, err: """
+                WARNING: Retrying (Retry(total=4, connect=None, read=None, redirect=None, status=None)) after connection broken by 'NewConnectionError('<pip._vendor.urllib3.connection.HTTPSConnection object at 0x10>: Failed to establish a new connection: [Errno 8] nodename nor servname provided, or not known')': /simple/huggingface-hub/
+                ERROR: Could not find a version that satisfies the requirement huggingface_hub (from versions: none)
+                ERROR: No matching distribution found for huggingface_hub
+
+                """)
+        }
+    }
+
     // MARK: The snippet
 
     static func hex<D: Sequence>(_ digest: D) -> String where D.Element == UInt8 { digest.map { String(format: "%02x", $0) }.joined() }
@@ -274,6 +355,7 @@ final class FakeHub: HFRunning, @unchecked Sendable {
               let request = command.input.flatMap({ try? JSONSerialization.jsonObject(with: $0) }) as? [String: Any], let op = request["op"] as? String else {
             return HFOutput(status: 1, err: "the fake hub runs only the core's own snippet, from /, with its request on standard input\n")
         }
+        if noLibrary { return refused("ModuleNotFoundError", nil, "No module named 'huggingface_hub'") }
         let type = HFRepoType(rawValue: request["type"] as? String ?? "model") ?? .model
         func notFound(_ id: String) -> HFOutput {
             refused("RepositoryNotFoundError", user == nil ? 401 : 404, "404 Client Error. (Request ID: Root=1-made-up)\n\nRepository Not Found for url: https://huggingface.co/api/\(type.rawValue)s/\(id).")
@@ -346,6 +428,16 @@ final class FakeHub: HFRunning, @unchecked Sendable {
             if !ignoresVisibility { repo.isPrivate = request["private"] as? Bool ?? true }
             repos[key(id, type)] = repo
             return answered(true)
+        case "library":
+            return answered(version)
+        case "login":
+            let token = request["token"] as? String ?? ""
+            if loginEchoes { return refused("ConnectionError", nil, "Max retries exceeded with url: /api/whoami-v2 (Caused by token \(token))") }
+            guard let taken = tokens[token] else {
+                return answered(["refused": "401 Client Error: Unauthorized for url: https://huggingface.co/api/whoami-v2 (Request ID: Root=1-made-up)\n\nInvalid user token."])
+            }
+            if !loginDoesNotTake { user = taken.user }
+            return answered(["user": taken.user, "access": taken.access])
         default:
             return refused("ValueError", nil, "unknown op \(op)")
         }

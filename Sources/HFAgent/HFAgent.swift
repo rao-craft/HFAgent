@@ -5,12 +5,19 @@
 //        words), and every act is answered from the hub, read back, never from the command's own word.
 //  IN:   Input: the action, the repository (or an owner and a name), its type and visibility, the local path, where a
 //        download lands, the pinned commit, a commit message, which files, a mirror's source, a search's words, a
-//        rename's new name. Beside it, from the host: its folder, the person's ask, the phase, the agent's own folder.
-//  OUT:  HFResult: `made`, `expected`, `problems` by the answer standard, and the owner, repository, visibility,
-//        commit, files with sizes and hashes, what was left out, the route, the record.
-//  PIN:  THE LOGIN IS THE CLI'S. The agent runs the `hf` found on the PATH with the environment it was started in. It
-//        takes no token, reads none, prints none and passes none, and it never sets `HF_HOME`, `HF_TOKEN` or
-//        `HF_ENDPOINT`. Nobody signed in is a refusal that names `hf auth login`.
+//        rename's new name. Beside it, from the host: its folder, the person's ask, the phase, the agent's own folder,
+//        and the `HF_TOKEN` it holds for the agent.
+//  OUT:  HFResult: `made`, `expected`, `problems` and `interactions` by the answer standard, and the owner, repository,
+//        visibility, commit, files with sizes and hashes, what was left out, the route, the record, the CLI's version.
+//  PIN:  THE LOGIN IS THE CLI'S, AND A TOKEN IS THE HOST'S. The agent runs the `hf` found on the PATH with the
+//        environment it was started in, and never sets `HF_HOME`, `HF_TOKEN` or `HF_ENDPOINT`. No field takes a token:
+//        the person enters one into the host as `HF_TOKEN` (`secrets`), the host hands it to a call
+//        (`context.host.secret`), and `login` alone passes it on, inside the snippet's standard input, to the library's
+//        own login; no argument, answer, note or refusal holds it. Nobody signed in is a refusal that says to call
+//        `login`; with no token held, `login` answers a `secret` interaction that asks the person for one.
+//  PIN:  IT SETS UP ITS OWN CLI. `setup` runs `pip install -U huggingface_hub` by the Python the CLI runs under (else
+//        the `python3` on the PATH) and reads back the `hf` on the PATH, its version and its library; the `device`
+//        refusals say to call it. Both `setup` and `login` change this Mac, so they wait for the work as every act does.
 //  PIN:  AVAILABLE IN EVERY PHASE, AND IT READS WHICH. In sourcing and strategizing every call only looks: an acting
 //        action is refused there, and the refusal names the plan step that would do it. Called with no phase, it does
 //        as asked.
@@ -74,9 +81,9 @@ public struct HFAgent: GraniteAgentPackage {
     public typealias Compute = Void
 
     public static let word = "hf"
-    public static let summary = "works with Hugging Face through the `hf` CLI under the person's own login, in any phase: it reads a repository's record with every file's size and hash, finds which owner a publish goes to, and creates, downloads, uploads, writes a model card (the README the hub holds) or mirrors, each read back from the hub by hash; it changes visibility, renames or deletes only on the person's own words."
+    public static let summary = "works with Hugging Face through the `hf` CLI under the person's own login, in any phase: it reads a repository's record with every file's size and hash, finds which owner a publish goes to, and creates, downloads, uploads, writes a model card (the README the hub holds) or mirrors, each read back from the hub by hash; it changes visibility, renames or deletes only on the person's own words; it installs the CLI and signs it in with a token the person enters into the host, never into the conversation."
     public static let fields = [
-        "action": "what to do: `whoami`, `show`, `exists`, `list`, `search`, `verify` only look; `create`, `download`, `upload`, `card`, `mirror` change the hub or this Mac; `visibility`, `rename`, `delete` run only when the person's own message asks; left out, the phase of the turn chooses (the record, the route, or the check of what is on disk)",
+        "action": "what to do: `whoami`, `show`, `exists`, `list`, `search`, `verify` only look; `setup` installs or updates the `hf` CLI and `login` signs it in, on this Mac; `create`, `download`, `upload`, `card`, `mirror` change the hub or this Mac; `visibility`, `rename`, `delete` run only when the person's own message asks; left out, the phase of the turn chooses (the record, the route, or the check of what is on disk)",
         "repo": "the repository, as `owner/name` or a huggingface.co link; a bare name gets its owner from the routing; left out, the folder's own link or kept route is used",
         "owner": "the user or organization to publish under, only when the person named one; left out, the routing decides and a refusal lists the candidates when it cannot",
         "name": "a repository's name without its owner, for `create`, `upload` and `mirror` when `repo` is not given",
@@ -94,8 +101,13 @@ public struct HFAgent: GraniteAgentPackage {
     public static let guide = """
         Tag hf for Hugging Face: to see who is signed in, read a repository's record, check a folder against the \
         hub, and create, download, upload, write a card or mirror. It runs the `hf` command on this Mac's PATH under \
-        the person's own login: it never takes, reads or prints a token, so never pass one; when nobody is signed in \
-        the call is refused, and the fix is the person running `hf auth login`. \
+        the person's own login. Never pass a token, and never ask the person to paste one into the conversation. \
+        When `hf` is missing or too old (a `device` refusal), call `setup`: it installs or updates it with pip and \
+        reads back its version. When nobody is signed in (a `reach` refusal), call `login`: with no token held it \
+        answers by asking the person to enter `HF_TOKEN` into the host, by name (made at \
+        https://huggingface.co/settings/tokens, with the write scope); once they have, call `login` again and it \
+        signs the CLI in with it and reads back who is signed in. The person may also run `hf auth login` in a \
+        terminal. \
         It is available in every phase, and a call is answered for the phase it is made in. A call with no `action` \
         does that phase's work: while the turn gathers what it stands on, what the hub holds for this folder or \
         `repo` (the record, its license and gating, every file with its size and hash, what the owner has \
@@ -104,7 +116,7 @@ public struct HFAgent: GraniteAgentPackage {
         may be mirrored); while the work is done, the record again; while it is checked, whether the hub holds what \
         is on disk, every file's size and SHA-256. \
         While a turn gathers and plans, every call only looks: an acting action is refused there, and the refusal \
-        gives the plan step to write. \
+        gives the plan step to write; `setup` and `login` change this Mac, so they wait for the work too. \
         Looks, in any phase: `whoami`, `show` (`{"action": "show", "repo": "tidewater/sandpiper-mini"}`), `exists`, \
         `list` (an owner's repositories with visibility and size), `search` (`query`), `verify` (`path` against \
         `repo`). \
@@ -134,13 +146,16 @@ public struct HFAgent: GraniteAgentPackage {
         `files` with sizes and hashes, `leftOut`. \
         A refusal names its fix: `reach` (nobody signed in, the hub did not answer in its time, the owner's private \
         storage is full, with its private repositories by size) is tried again once the reason is gone; `device` (no \
-        `hf`, or one too old for a large upload) is the person's to install; `call` is yours to correct. \
+        `hf`, or one too old for a large upload) is fixed by `setup`, else the person's to install; `call` is yours \
+        to correct. \
         Conversion is not this agent's: it moves and checks files as they are, and never converts, quantizes or \
         edits weights. Convert first with the tool for that, then upload the result.
         """
     /// Every phase of a host's work. Where nothing may change it only looks: `HFRun` refuses an acting action there.
     public static let phases: [AgentPhase] = [.sourcing, .strategizing, .craft, .test]
     public static let requires: [AgentRequirement] = [.internet]
+    /// The one secret it asks for: the token `login` signs the CLI in with.
+    public static let secrets = [AgentSecret(name: HFSecret.token.name, why: HFSecret.token.why, url: HFSecret.token.url)]
     public static let keeps: String? = "its routes: which owner and repository each folder went to, so the next publish goes to the same place without asking; names and commits only, nothing of your login, on this Mac only"
     public static let makes = [
         AgentMake(kind: "repo", what: "a repository on Hugging Face: created, uploaded into, mirrored, made public or private, renamed or deleted",
@@ -149,6 +164,8 @@ public struct HFAgent: GraniteAgentPackage {
                   into: [], never: "sends `._*` or `.DS_Store`, or converts what it moves"),
         AgentMake(kind: "download", what: "a repository's files at one commit, whole, in a folder of this Mac",
                   into: [], never: "downloads a branch: a download is pinned to a full commit id"),
+        AgentMake(kind: "cli", what: "the `hf` command on this Mac, installed or updated by `setup` with pip and read back by its version",
+                  into: [], never: "installs anything but huggingface_hub, or runs as another user"),
     ]
     /// A call is the network's time, not the cores': two at once.
     public static let lanes: Int? = 2
@@ -163,7 +180,8 @@ public struct HFAgent: GraniteAgentPackage {
                 do {
                     let host = context.host
                     let run = HFRun(runner: ProcessRunner(), support: host.support.map { URL(fileURLWithPath: $0, isDirectory: true) })
-                    let result = try await Self.perform(input, directory: host.directory, ask: host.ask, phase: host.phase, run: run, note: host.note)
+                    let result = try await Self.perform(input, directory: host.directory, ask: host.ask, phase: host.phase,
+                                                        token: HFToken(host.secret(HFSecret.token.name)), run: run, note: host.note)
                     continuation.yield(.answered(result))
                     continuation.finish()
                 } catch {
@@ -175,8 +193,8 @@ public struct HFAgent: GraniteAgentPackage {
     }
 
     /// The whole call: the model's fields and what the host knows, read as one request, run, and fitted to what a
-    /// host passes on.
-    public static func perform(_ input: Input, directory: String?, ask: String?, phase: AgentPhase? = nil, run: HFRun,
+    /// host passes on. `token` is the `HF_TOKEN` the host holds, which only `login` reads.
+    public static func perform(_ input: Input, directory: String?, ask: String?, phase: AgentPhase? = nil, token: HFToken? = nil, run: HFRun,
                                note: @Sendable (String) -> Void = { _ in }) async throws -> HFResult {
         func said(_ text: String?) -> String? {
             guard let text = text?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else { return nil }
@@ -186,7 +204,7 @@ public struct HFAgent: GraniteAgentPackage {
                                 visibility: input.visibility, path: said(input.path), into: said(input.into), revision: said(input.revision),
                                 message: said(input.message), files: (input.files ?? []).compactMap(said), source: said(input.source),
                                 query: said(input.query), to: said(input.to), directory: directory, ask: ask,
-                                moment: phase.flatMap { HFMoment(rawValue: $0.rawValue) })
+                                moment: phase.flatMap { HFMoment(rawValue: $0.rawValue) }, token: token)
         return HFResult(try await run.perform(request, progress: note)).fitted()
     }
 }

@@ -50,7 +50,7 @@ extension HFRun {
         if large {
             let version = try await hub.version()
             guard version >= HFVersion.largeUpload else {
-                throw HFError.device("This Mac's `hf` is \(version), and \(local.path) is a large folder (\(Sizes.said(walk.bytes)) in \(walk.files.count) files): its upload needs `hf` \(HFVersion.largeUpload) or newer, which resumes where an older one hangs. Update with `pip install -U huggingface_hub`, then call again.")
+                throw HFError.device("This Mac's `hf` is \(version), and \(local.path) is a large folder (\(Sizes.said(walk.bytes)) in \(walk.files.count) files): its upload needs `hf` \(HFVersion.largeUpload) or newer, which resumes where an older one hangs. Call `setup` to update it (`pip install -U huggingface_hub`, or the person runs that in a terminal), then call again.")
             }
         }
 
