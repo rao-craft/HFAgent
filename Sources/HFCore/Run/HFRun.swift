@@ -24,12 +24,29 @@ public struct HFRun: Sendable {
 
     /// The action a call with none does: a search when it gives words to search for, otherwise its phase's work.
     public static func chosen(for request: HFRequest) -> HFAction {
-        if let query = request.query, !query.trimmingCharacters(in: .whitespaces).isEmpty { return .search }
-        switch request.moment {
+        chosen(searching: !(request.query ?? "").trimmingCharacters(in: .whitespaces).isEmpty, in: request.moment)
+    }
+
+    /// The action a call with none does in `moment`: a search when it gives words, otherwise the phase's look.
+    public static func chosen(searching: Bool, in moment: HFMoment?) -> HFAction {
+        if searching { return .search }
+        switch moment {
         case .strategizing: return .exists
         case .test: return .verify
         case .sourcing, .craft, nil: return .show
         }
+    }
+
+    /// What a `show` the phase chose answers as when nothing names a repository: a list of what the person's
+    /// namespaces hold.
+    public static let shownUnnamed = HFAction.list
+
+    /// Every action a call that names none may answer in `moment`, in their order: the phase's look, a search for a call
+    /// with words, and the list a `show` answers when nothing names a repository. The phases the agent declares each
+    /// action the default in.
+    public static func unnamed(in moment: HFMoment) -> [HFAction] {
+        let looks = [false, true].map { Self.chosen(searching: $0, in: moment) }
+        return HFAction.allCases.filter { looks.contains($0) || ($0 == shownUnnamed && looks.contains(.show)) }
     }
 
     public func perform(_ request: HFRequest, progress: @Sendable (String) -> Void = { _ in }) async throws -> HFOutcome {

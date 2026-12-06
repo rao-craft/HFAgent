@@ -7,8 +7,9 @@
 //        download lands, the pinned commit, a commit message, which files, a mirror's source, a search's words, a
 //        rename's new name. Beside it, from the host: its folder, the person's ask, the phase, the agent's own folder,
 //        and the `HF_TOKEN` it holds for the agent.
-//  OUT:  HFResult: `made`, `expected`, `problems` and `interactions` by the answer standard, and the owner, repository,
-//        visibility, commit, files with sizes and hashes, what was left out, the route, the record, the CLI's version.
+//  OUT:  HFResult: `made`, `expected`, `problems` and `interactions` by the answer standard, `action` (the one it did),
+//        and the owner, repository, visibility, commit, files with sizes and hashes, what was left out, the route, the
+//        record, the CLI's version: of those, the keys its action declares it gives (`actions`).
 //  PIN:  THE LOGIN IS THE CLI'S, AND A TOKEN IS THE HOST'S. The agent runs the `hf` found on the PATH with the
 //        environment it was started in, and never sets `HF_HOME`, `HF_TOKEN` or `HF_ENDPOINT`. No field takes a token:
 //        the person enters one into the host as `HF_TOKEN` (`secrets`), the host hands it to a call
@@ -156,6 +157,9 @@ public struct HFAgent: GraniteAgentPackage {
     public static let requires: [AgentRequirement] = [.internet]
     /// The one secret it asks for: the token `login` signs the CLI in with.
     public static let secrets = [AgentSecret(name: HFSecret.token.name, why: HFSecret.token.why, url: HFSecret.token.url)]
+    /// What a call may ask it to do, each declared from the run's own tables (`HFActions`): a host shows them to its
+    /// model, and the runner and the host hold every answer to the action it says it did.
+    public static let actions = HFActions.all
     public static let keeps: String? = "its routes: which owner and repository each folder went to, so the next publish goes to the same place without asking; names and commits only, nothing of your login, on this Mac only"
     public static let makes = [
         AgentMake(kind: "repo", what: "a repository on Hugging Face: created, uploaded into, mirrored, made public or private, renamed or deleted",

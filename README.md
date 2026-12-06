@@ -47,6 +47,9 @@ model may call it when a request is about the hub.
 - **The right reading for the moment.** With nothing asked, the phase of the turn chooses: the repository's record
   while the turn gathers, the route while a plan is written, and while the work is checked, whether the hub holds
   what is on disk.
+- **Each action declared.** Whether it only looks or changes something, the fields it reads and needs, the phases
+  it is the default in and the keys its answer gives are declared to the host, read off the run's own tables; the host
+  shows them to its model and holds every answer to them.
 - **Three things only on your word.** Changing visibility, renaming and deleting run only when your own message asks
   for them: the word for it, and for a delete the repository's name. The model cannot decide them to tidy up.
 - **Nothing in your project.** A look writes nothing. An act keeps one small file of routes (which folder went to
@@ -103,7 +106,7 @@ In Craft, run `craft agents add` with this repository's folder or address, then 
 
 ## For developers
 
-What a call takes and answers, each action step by step, the owner routing and how `hf` is run are in the
-[reference](Docs/Reference.md). The machinery is a library of its own, `HFCore` (no Granite), with every process
+What a call takes and answers, each action step by step and what it declares, the owner routing and how `hf` is run
+are in the [reference](Docs/Reference.md). The machinery is a library of its own, `HFCore` (no Granite), with every process
 behind one protocol, so it can be lifted into anything else. The agent standard it follows is
 [Schema/HF.md](Schema/HF.md), and how it is tested is [TESTING.md](TESTING.md).

@@ -31,6 +31,8 @@ final class HFBuildTests: XCTestCase {
         XCTAssertEqual((entries[0].makes ?? []).map(\.kind), ["repo", "file", "download", "cli"])
         XCTAssertTrue(entries[0].keeps?.hasPrefix("its routes") ?? false)
         XCTAssertEqual(entries[0].secrets?.map(\.name), ["HF_TOKEN"], "the secret it may ask for rides its entry, by name")
+        XCTAssertEqual(entries[0].actions, HFAgent.actions, "its declared actions ride its entry")
+        XCTAssertEqual(AgentActionCheck.problems(entries[0]), [], "a host that cannot link it finds no problem in them")
 
         let tools = try FakeTools.folder()
         let environment = FakeTools.environment(tools)
@@ -48,6 +50,23 @@ final class HFBuildTests: XCTestCase {
         let record = try JSONDecoder().decode(HFResult.self, from: shown)
         XCTAssertEqual(record.action, .show)
         XCTAssertEqual(record.record?.files.map(\.path), ["config.json", "model.safetensors"])
+
+        // Through a package described from the entry, as a host that cannot link the runner holds it: the host's own
+        // door holds each answer to its action, a look and an act alike, and a call missing a field its action requires
+        // is refused there as `input`, with no process started.
+        guard case .package(let described) = entries[0].rosterEntry(perform: { input, host in
+            try await AgentProcess(executable: executable, environment: environment).perform(word: "hf", input: input, host: host)
+        }) else { return XCTFail("hf is a package") }
+        let looked = try await described.perform(Data(#"{"action": "whoami"}"#.utf8), host: AgentHost(phase: .sourcing, support: support))
+        XCTAssertEqual(try JSONDecoder().decode(HFResult.self, from: looked).action, .whoami)
+        let ready = try await described.perform(Data(#"{"action": "setup"}"#.utf8), host: AgentHost(phase: .craft, support: support))
+        XCTAssertEqual(try JSONDecoder().decode(HFResult.self, from: ready).version, "1.9.0")
+        do {
+            _ = try await described.perform(Data(#"{"action": "upload", "repo": "tidewater/kelp"}"#.utf8), host: AgentHost(phase: .craft, support: support))
+            XCTFail("an upload of nothing")
+        } catch {
+            XCTAssertEqual(AgentRefusal.of(error)?.reasons, ["`upload` requires `path`: the call left it out"], "\(error)")
+        }
 
         // A refusal crosses the wire with its kind (as Granite's `AgentRemoteError.refused`): an act where nothing may
         // change, and nobody signed in.

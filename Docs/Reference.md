@@ -49,7 +49,7 @@ public static let keeps: String? = "its routes: which owner and repository each 
 
 | Called in | What matters then | The answer |
 |---|---|---|
-| sourcing | What the turn stands on | `show`: the record of `repo`, or of the repository the folder links to or was routed to before: license, gating, remote code, pickle files, every file with its size and hash, and `repos`, what its owner has published. With nothing naming a repository, what the person's own namespaces hold |
+| sourcing | What the turn stands on | `show`: the record of `repo`, or of the repository the folder links to or was routed to before: license, gating, remote code, pickle files, every file with its size and hash, and `repos`, what its owner has published. With nothing naming a repository, what the person's own namespaces hold, answered as `list` |
 | strategizing | What the plan's steps must say | `exists`: the `route` (the owner and why, or the candidates), `naming` (the name the owner's other repositories would give it), whether that name is taken, `storage` (what the owner's private repositories hold), and with `source` whether it may be mirrored and the commit to pin |
 | craft | The step at hand | `show`, as in sourcing |
 | test | Whether the hub holds what was made | `verify`: every file of the folder against the hub, by size and hash; `whole` says whether all of them match |
@@ -80,6 +80,12 @@ A call with `query` and no `action` searches, in any phase.
 | `source` | optional | the repository a mirror copies |
 | `query` | optional | a search's words |
 | `to` | optional | a rename's new name, or `owner/name` |
+
+A call that names an action and leaves out a field the action cannot do without is refused as `input` by Granite
+before the agent runs (*`upload` requires `path`: the call left it out*): `query` for `search`, `path` for `upload`,
+`repo` for `download`, `source` for `mirror`, `visibility` for `visibility`, `to` for `rename`. A field one call needs
+and another does not is the agent's to refuse, with what to give: `revision` for a download or a mirror (with the
+commit to pin), `path` for `verify` and `card` with no host folder.
 
 ## The actions
 
@@ -141,6 +147,38 @@ that says not to overwrite or replace is no word for it. Otherwise it is refused
 files it would write over and a name no repository of the owner has. A new repository, files not there yet and the
 hub's own `.gitattributes` need no word.
 
+## What each action declares
+
+The package declares its sixteen actions to Granite (`actions`), built from the action enum the run switches on and
+the tables its core keeps beside the run (`HFAction+Declared`), never a list written beside them:
+
+```swift
+public static let actions = HFActions.all   // one AgentAction per HFAction, in its order
+```
+
+| Part | Read from |
+|---|---|
+| `effect` | `HFAction.acts`: `looks` for the six looks, `acts` for the other ten |
+| `reads`, `required` | the fields the action's function and the owner routing read (`whoami`, `setup` and `login` read none), and the fields whose absence its own refusal names wherever the call is made |
+| `gives`, `mayGive` | the answer's own keys (`HFAnswerKey`, the names `HFResult` writes them under): those the action fills on every path that answers, and those it fills on some, such as `route`, which a resolve fills from what it found, and `phase`, there when the host says it |
+| `makes` | the kinds its `made` and `expected` name: `repo` for the acts on the hub, `download` and `file` for a download, `file` for a card, `cli` for setup |
+| `defaultIn` | the run's own choice for a call that names none (`HFRun.unnamed(in:)`): `show` and `list` in sourcing and craft, `exists` in strategizing, `verify` in test, `search` (a call with `query`) in all four |
+
+It declares no `references`: it routes by the call, the folder's own link, the routes it keeps and the login's
+namespaces, each read when the call is made, and no table in its code is keyed by what a call says.
+
+A host shows the declaration in Granite's words (`AgentActionStatement.line`):
+
+```
+Actions, by `action` (left out, the phase's default): whoami (looks; gives user, orgs, phase?); show (looks; default in sourcing, craft; gives owner, repo, type, url, exists, visibility?, commit?, route?, record?, repos?, phase?); … upload(path) (acts; gives user, owner, repo, type, visibility, commit, url, exists, files, leftOut, whole, route?, phase?); … delete (acts; gives user, owner, repo, type, exists, phase?).
+```
+
+Every answer is held to it at the door every call passes (`AnyAgentPackage.perform`), in the runner's process and
+again in a host that describes the runner from its entry: `action` names one of the sixteen, the one the call named
+or, named none, one of its phase's; every key the action gives is there; no key of its own is one the action does not
+give; each value is typed as `HFResult` decodes it; a look writes nothing and makes nothing; and `made` and `expected`
+name only the kinds the action makes. An answer that breaks it is refused as `answer`, the package's own bug.
+
 ## What a call answers
 
 An `HFResult` in `granite-answer/1`. An upload, answered:
@@ -172,6 +210,9 @@ An `HFResult` in `granite-answer/1`. An upload, answered:
 }
 ```
 
+- **`action` and its keys.** `action` is the action the call did: the one it named, or the one its phase chose. The
+  keys of its own are those the action declares it gives, always or sometimes; a key is there only when the call
+  filled it.
 - **`made` and `paths`.** The answer standard lists a written thing by a file on this Mac. A repository is on the
   hub, so a hub-side `made` item carries the routes file the call wrote as its `path`. A download lists a `download`
   item for the folder and a `file` item for each file it wrote. A delete is `removed`. With no support folder from

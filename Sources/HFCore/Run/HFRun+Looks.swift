@@ -43,7 +43,7 @@ extension HFRun {
     /// What the person's namespaces have published, when nothing names a repository.
     func holdings(_ request: HFRequest) async throws -> HFOutcome {
         let account = try await hub.whoami()
-        var outcome = HFOutcome(action: .list)
+        var outcome = HFOutcome(action: Self.shownUnnamed)
         outcome.user = account.user
         outcome.orgs = account.orgs
         let type = request.type ?? .model

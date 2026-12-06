@@ -8,8 +8,10 @@ against public repositories of others, and pip's words as pip prints them. Every
 the tests is made up (`mara`, `tidewater`, `quill-press`, `sandpiper-mini`, `openshore/gull-small`,
 `hf_MadeUpTokenForTheTestsOnly…`).
 
-Granite is pinned to `e815472` (`Package.swift`, `Package.resolved`): the first with `secrets`, `host.secret(_:)` and
-the `signin` and `secret` interactions.
+Granite is pinned to `37777b7` (`Package.swift`, `Package.resolved`): declared actions (`actions`, `AgentActionCheck`,
+`AgentActionStatement`, the answer held to its action at the one door every call passes), an own key that is null
+read as absent, a secret withheld from JSON as it reads, and an installer that may share a word; and, since `e815472`,
+`secrets`, `host.secret(_:)` and the `signin` and `secret` interactions.
 
 ## The suite
 
@@ -20,17 +22,18 @@ HF_BUILD=1 swift test --filter HFBuildTests             # installed with Granite
 HF_LIVE=1 swift test --filter HFLiveTests               # the real hub under your login: it writes (gated, never run by the suite)
 ```
 
-150 tests: 127 in `HFCoreTests`, 23 in `HFAgentTests`, of which 8 are gated and skipped by a plain `swift test`.
+163 tests: 135 in `HFCoreTests`, 28 in `HFAgentTests`, of which 8 are gated and skipped by a plain `swift test`.
 
 What it pins:
 
-- **Parsing** (11): `hf auth whoami` in every shape the CLI answers in, colour codes and the traceback hint no part
+- **Parsing** (12): `hf auth whoami` in every shape the CLI answers in, colour codes and the traceback hint no part
   of it; nobody signed in as a `reach` refusal that names the login; an answer that names nobody refused, never
   guessed; the commit read from an upload's address; versions compared; a failure read as the kind of refusal it is;
   a full private storage known by its sentence; a repository from a name, a link or a git address; the snippet as
   fixed text that reads its request from standard input, a token only from that request and only to the library's
   own login, never a git credential, and withheld from every error it prints; pip's words read as the refusal they are
-  (a Python a package manager owns, no pip, no network, anything else) and the folder pip says is not on the PATH.
+  (a Python a package manager owns, no pip, no network, anything else) and the folder pip says is not on the PATH;
+  each installed package's own requirement on the hub library, read from its metadata.
 - **Local files** (8): `._*` and `.DS_Store` left out at any depth and reported, though Foundation's own listing
   hides them; `.git` and the CLI's `.cache/huggingface` never part of a folder; patterns as the CLI's `--include`
   reads them; a single file as a walk of one; SHA-256 and the git blob id as git and `shasum` give them; a hub file
@@ -48,15 +51,17 @@ What it pins:
   the owner is not decided, whether a source may be mirrored, the folder checked against the hub), and `query`
   searching; a list with visibility and size; `verify` saying which files differ, are missing or are only on the
   hub; every acting action refused where nothing may change, with the plan step, and every look running there.
-- **Setup and login** (13): a missing CLI installed by pip's line, by the Python that has the CLI, read back by its
+- **Setup and login** (15): a missing CLI installed by pip's line, by the Python that has the CLI, read back by its
   version and its library; a current, whole CLI left as it is and nobody asked who is signed in; an old client and a
   broken library updated; pip refused for a Python a package manager owns (and never the way around it), offline,
   into a folder off the PATH (with the line that adds it), or into another Python's copy, each its own refusal; a
-  held token signing in on one standard input and never an argument, read back by `hf auth whoami`, nothing of it
-  in the answer; no token and nobody signed in answered by asking for `HF_TOKEN` with its page and the write scope;
-  someone signed in read back; a refused token asked for again; a read token, a fine-grained one and an `HF_TOKEN` in
-  the environment each said; a login the CLI does not keep refused; words that say the token withheld; nobody signed
-  in with a token held told to call `login`; a token's description, mirror and dump never its value.
+  Python whose packages need an older library left as it is, and what pip says an install broke a problem with the
+  line that puts it back; a held token signing in on one standard input and never an argument, read back by
+  `hf auth whoami`, nothing of it in the answer; no token and nobody signed in answered by asking for `HF_TOKEN` with
+  its page and the write scope; someone signed in read back; a refused token asked for again; a read token, a
+  fine-grained one and an `HF_TOKEN` in the environment each said; a login the CLI does not keep refused; words that
+  say the token withheld; nobody signed in with a token held told to call `login`; a token's description, mirror and
+  dump never its value.
 - **Publishing** (28): who is signed in asked first by every act on the hub, and its refusal saying to call `login`; a
   command that does not answer ended and refused as `reach`; no CLI as `device` with the install line and `setup`;
   every command with a time limit and none with a token; private unless told; `create` refused when the name is taken
@@ -83,6 +88,20 @@ What it pins:
   reaching the snippet's Python on standard input, never an argument or the environment; the environment reaching
   the tool as it is, the login untouched; the exit status and both streams; a snippet's request on standard input,
   nothing waiting for a person; a command ended at its time limit; a tool that cannot be started as `device`.
+- **The declaration** (5, and every call of every core test): the run's tables the agent declares its actions from
+  (`HFAction+Declared`). Every core test calls the run through `HeldRun`, which holds each outcome to them: the keys it
+  fills against those its action gives always and sometimes, the kinds it made and expected against those it makes, a
+  look writing nothing, and the action the one the call named or, named none, one of its phase's. Beside that: what a
+  call that names no action does in each phase (`show` or, with nothing named, `list` while gathering and working;
+  `exists` while planning; `verify` while checking; `search` with words, in any phase); each table agreeing with
+  itself; a required field one whose absence the action's own refusal names before the hub is read; and every field
+  an action does not read, given made-up values, changing neither the commands it types nor what it answers.
+- **The declared actions** (5): the declaration built from the run's tables and the action enum, with no declaration
+  problem, on the entry too; the fields it reads the input's own and the keys it gives the answer's own, typed to their
+  end (a file's `state` is a choice); the line a host shows, exactly, and the whole declaration said where it is used;
+  a look, a bare call, `setup` and `login` through Granite's door, each held to its action, and a key `setup` does not
+  give refused as the package's own bug; a call that leaves out a field its action requires refused as `input` before
+  it runs.
 - **The agent** (15): its record and the secret it declares, the schema a model is shown, the `Schema/` files saying
   what the record says, where it is available, what it needs and keeps, what the guide must say, a call through the
   roster answered by the standard, a call with no action doing its phase's work through the snippet, an act where
@@ -97,7 +116,8 @@ What it pins:
 `HF_STAND` names the stand folder of Craft's parity regime: a stand-in `hf` and a stand-in `huggingface_hub` whose
 hub is a folder on this Mac, with a made-up login. The six tests take their environment from the stand's own
 `standenv.py shell`, hand it to the process runner (the test process's own environment is not changed), seed a
-made-up studio, call `HFAgent.perform`, and then read the stand-in's state and log to see what really happened:
+made-up studio, call `HFAgent.perform`, hold every answer to the action it says it did (as Granite's door does), and
+then read the stand-in's state and log to see what really happened:
 
 - the tools found are the stand-ins;
 - a folder published under the organization: who, the route, create, upload, verify, card, each read back by hash,
@@ -121,6 +141,13 @@ and a single file cannot be uploaded under another path.
 Setup: MacBook Pro M4 Max, macOS 27, Swift 6.4.2, `hf` 1.9.0 for the recorded formats.
 
 ### Gated suites
+
+*2026-12-06, declared actions*: `HF_STAND` passed (6 tests, 154.8 s at background priority, with `STAND_BUILT` set to
+a folder of the run's own so the stand-ins were built outside the shared stage), every answer of every action held to
+its declaration. `HF_BUILD=1` passed (175.7 s at background priority): the entry carries the sixteen actions with no
+declaration problem, and a package described from that entry, as a host that cannot link the runner holds it, called
+the installed runner over the wire: `whoami` and `setup` held at the host's door, and an `upload` with no `path`
+refused there as `input` before any process started. No real pip, CLI login or token was used.
 
 *2026-12-06*: `HF_BUILD=1` passed (328 s at background priority, the release build of the runner not cached): beside
 what it did before, `--describe` lists the secret it may ask for (`HF_TOKEN`, by name); a `login` with nothing held

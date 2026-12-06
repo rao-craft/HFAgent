@@ -2,7 +2,7 @@ import Foundation
 
 /// A file of a call, local against the hub: what `verify` found, what `upload` and `mirror` read back.
 public struct HFFile: Codable, Sendable, Equatable {
-    public enum State: String, Codable, Sendable {
+    public enum State: String, Codable, Sendable, CaseIterable {
         /// On the hub with this size and hash, and it was not there before the call.
         case uploaded
         /// On the hub with this size and hash, in place of other bytes.

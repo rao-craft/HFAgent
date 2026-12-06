@@ -63,8 +63,16 @@ final class HFStandTests: XCTestCase {
             HFRun(runner: ProcessRunner(environment: environment), support: root.appendingPathComponent("support"), limits: limits)
         }
 
-        func call(_ input: HFAgent.Input, ask: String? = nil, phase: AgentPhase? = .craft, limits: HFLimits = .standard) async throws -> HFResult {
-            try await HFAgent.perform(input, directory: work.path, ask: ask, phase: phase, run: run(limits: limits))
+        /// The call, its answer held to the action it says it did, as Granite's door holds every answer.
+        func call(_ input: HFAgent.Input, ask: String? = nil, phase: AgentPhase? = .craft, limits: HFLimits = .standard,
+                  file: StaticString = #filePath, line: UInt = #line) async throws -> HFResult {
+            let result = try await HFAgent.perform(input, directory: work.path, ask: ask, phase: phase, run: run(limits: limits))
+            let package = AnyAgentPackage(HFAgent.self)
+            guard case .object(let answer)? = AgentJSON(data: try JSONEncoder().encode(result)) else { throw HFError.call("an answer is an object") }
+            XCTAssertEqual(AgentAnswerCheck.actionProblems(in: answer, word: package.word, actions: package.actions, output: package.output,
+                                                           named: input.action?.rawValue, phase: phase, phases: package.phases, directory: work.path),
+                           [], file: file, line: line)
+            return result
         }
 
         /// The hub as the stand-in holds it: `hf.json`.

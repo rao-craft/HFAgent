@@ -3,8 +3,8 @@ import GraniteAgents
 import HFCore
 
 /// What a call answers: by the answer standard what it wrote on this Mac (`paths`), what it made, what it was asked
-/// for, what it could only do in part and what it asks the person to do; and in keys of its own what it found or did
-/// on the hub. A key is there only when the call filled it.
+/// for, what it could only do in part and what it asks the person to do; and in keys of its own (`HFAnswerKey`, each
+/// action declaring which it gives) what it found or did on the hub. A key is there only when the call filled it.
 public struct HFResult: AgentAnswer, Equatable {
     /// Every file the call wrote on this Mac: a download's files, the routes file an acting call keeps, the CLI `setup`
     /// installed.

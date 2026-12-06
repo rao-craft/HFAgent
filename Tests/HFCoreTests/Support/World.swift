@@ -7,14 +7,16 @@ import XCTest
 struct World {
     let hub = FakeHub()
     let scratch = Scratch()
-    var run: HFRun
+    /// The run, every outcome of it held to what its action declares.
+    var run: HeldRun
 
     static let config = Data("{\"model_type\": \"gull\"}\n".utf8)
 
     init(limits: HFLimits = .standard) {
-        run = HFRun(runner: hub, support: scratch.url("support"), limits: limits)
+        var run = HFRun(runner: hub, support: scratch.url("support"), limits: limits)
         run.temporary = scratch.folder("tmp")
         run.now = { Date(timeIntervalSince1970: 1_796_000_000) }
+        self.run = HeldRun(run: run)
         hub.seed("tidewater/sandpiper-mini", license: "apache-2.0", tags: ["mlx"], downloads: 412, files: [
             ".gitattributes": FakeHub.attributes, "README.md": Data("# sandpiper-mini\n".utf8), "config.json": Data("{\"model_type\": \"sandpiper\"}\n".utf8),
             "model.safetensors": FakeHub.bytes(4096, fill: 3)])
